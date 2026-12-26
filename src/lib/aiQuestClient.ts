@@ -106,3 +106,75 @@ export async function requestLiteracyAdviceViaAi(params: {
     return { ok: false, error: 'Koneksi ke endpoint saran AI terputus.' };
   }
 }
+
+export type LongAnswerRelevance = 'relevan' | 'kurang_relevan' | 'belum_relevan';
+
+export interface LongAnswerAiEvaluation {
+  ok: true;
+  isCorrect: boolean;
+  relevanceLevel: LongAnswerRelevance;
+  analysis: string;
+  provider: string;
+}
+
+export async function evaluateLongAnswerViaAi(params: {
+  prompt: string;
+  readingContext: string;
+  studentAnswer: string;
+  sampleAnswer?: string;
+  minWords?: number;
+}): Promise<LongAnswerAiEvaluation | { ok: false; error: string; code?: string }> {
+  try {
+    const res = await fetch('/api/ai/evaluate-long-answer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const rawText = await res.text();
+    let data: {
+      isCorrect?: boolean;
+      relevanceLevel?: LongAnswerRelevance;
+      analysis?: string;
+      provider?: string;
+      error?: string;
+      code?: string;
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      data = {};
+    }
+
+    if (!res.ok || typeof data.isCorrect !== 'boolean' || !data.analysis) {
+      return {
+        ok: false,
+        code: data.code,
+        error:
+          data.error ||
+          `Penilaian AI belum dapat digunakan saat ini (HTTP ${res.status}). Silakan coba lagi sebentar.`,
+      };
+    }
+
+    return {
+      ok: true,
+      isCorrect: data.isCorrect,
+      relevanceLevel:
+        data.relevanceLevel === 'relevan' ||
+        data.relevanceLevel === 'kurang_relevan' ||
+        data.relevanceLevel === 'belum_relevan'
+          ? data.relevanceLevel
+          : data.isCorrect
+            ? 'relevan'
+            : 'kurang_relevan',
+      analysis: data.analysis,
+      provider: data.provider || 'ai',
+    };
+  } catch {
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      error: 'Koneksi ke server penilai AI terputus. Periksa jaringan lalu coba kirim kembali.',
+    };
+  }
+}
+

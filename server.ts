@@ -9,7 +9,12 @@ import express, { type Request, type Response } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { normalizeGeneratedStep, type RawGeneratedStep } from './api/_shared.js';
+import {
+  LongAnswerAiError,
+  evaluateLongAnswerWithAi,
+  normalizeGeneratedStep,
+  type RawGeneratedStep,
+} from './api/_shared.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -431,7 +436,7 @@ app.post('/api/ai/generate-quest', async (req: Request, res: Response) => {
       `Berdasarkan DUA dokumen bacaan berikut, susun TEPAT 3 tantangan literasi SMP:`,
       `1. type="true_false" (gabungan doc-1 & doc-2): 3 pernyataan unik (campuran true dan false) beserta explanation singkat.`,
       `2. type="short_answer" (gabungan doc-1 & doc-2): pertanyaan jawaban singkat 1–4 kata/frasa yang PASTI tertulis di teks. acceptedAnswers = 2–3 variasi jawaban/kata kunci yang valid. matchMode = "contains_any" atau "contains_all".`,
-      `3. type="long_answer" (gabungan doc-1 & doc-2): pertanyaan uraian yang WAJIB dijawab minimal 1 kalimat utuh berisi alasan/bukti dari bacaan. Sertakan minWords (6 sampai 8), requiredKeywords (4–6 kata kunci bukti yang mungkin ditulis siswa, huruf kecil, satu kata per item), longAnswerPlaceholder, dan sampleAnswer (contoh 1–2 kalimat utuh).`,
+      `3. type="long_answer" (gabungan doc-1 & doc-2): pertanyaan uraian terbuka yang mengajak siswa menulis minimal 1 kalimat utuh dengan bahasanya sendiri yang berkaitan erat dengan soal dan bacaan (penilaian AI mengutamakan relevansi makna, bukan hafalan kata kunci baku). Sertakan minWords (6 sampai 8), requiredKeywords (opsional, 3–4 topik rujukan saja), longAnswerPlaceholder, dan sampleAnswer (contoh 1–2 kalimat utuh sebagai panduan makna).`,
       `Dunia: ${worldNameEn} (${worldNameId}) — Level ${levelNumber} (${literacyLevel}).`,
       textTypeName ? `Jenis Teks: ${textTypeName}.` : '',
       `Aturan: kembalikan HANYA JSON valid. Gaya petualangan ramah (hindari kata "ujian"). lyraFallbackHint = 1 pertanyaan pemantik tanpa membocorkan jawaban.`,
@@ -625,6 +630,60 @@ app.get('/api/lyra/status', (_req: Request, res: Response) => {
       ? 'DeepSeek API terkonfigurasi di backend dan siap mendampingi siswa.'
       : 'DEEPSEEK_API_KEY belum dikonfigurasi di environment server. Lyra tidak akan memalsukan jawaban AI sebelum kunci backend aktif.',
   });
+});
+
+// Semantic AI grading & direct analysis for student long_answer responses
+app.post('/api/ai/evaluate-long-answer', async (req: Request, res: Response) => {
+  const body = req.body as {
+    prompt?: unknown;
+    readingContext?: unknown;
+    studentAnswer?: unknown;
+    sampleAnswer?: unknown;
+    minWords?: unknown;
+  };
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  const readingContext = typeof body.readingContext === 'string' ? body.readingContext.trim() : '';
+  const studentAnswer = typeof body.studentAnswer === 'string' ? body.studentAnswer.trim() : '';
+  const sampleAnswer = typeof body.sampleAnswer === 'string' ? body.sampleAnswer.trim() : undefined;
+  const minWords = typeof body.minWords === 'number' ? body.minWords : Number(body.minWords || 6);
+
+  if (!prompt || !studentAnswer) {
+    res.status(400).json({
+      code: 'BAD_INPUT',
+      error: 'Pertanyaan dan jawaban siswa wajib diisi.',
+    });
+    return;
+  }
+
+  if (studentAnswer.length > 1000) {
+    res.status(400).json({
+      code: 'BAD_INPUT',
+      error: 'Jawaban terlalu panjang (maksimal 1000 karakter).',
+    });
+    return;
+  }
+
+  try {
+    const result = await evaluateLongAnswerWithAi({
+      prompt,
+      readingContext,
+      studentAnswer,
+      sampleAnswer,
+      minWords,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof LongAnswerAiError) {
+      res.status(err.status).json({ code: err.code, error: err.message });
+      return;
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('[api/ai/evaluate-long-answer] Error:', msg);
+    res.status(502).json({
+      code: 'AI_EVAL_ERROR',
+      error: `Gagal menganalisis jawaban dengan AI: ${msg.slice(0, 140)}`,
+    });
+  }
 });
 
 // Backend-only DeepSeek AI Lyra endpoint

@@ -215,7 +215,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       `Berdasarkan DUA dokumen bacaan berikut, susun TEPAT 3 tantangan literasi SMP:`,
       `1. type="true_false" (gabungan doc-1 & doc-2): 3 pernyataan unik (campuran true dan false) beserta explanation singkat.`,
       `2. type="short_answer" (gabungan doc-1 & doc-2): pertanyaan jawaban singkat 1–4 kata/frasa yang PASTI tertulis di teks. acceptedAnswers = 2–3 variasi jawaban/kata kunci yang valid. matchMode = "contains_any" atau "contains_all".`,
-      `3. type="long_answer" (gabungan doc-1 & doc-2): pertanyaan uraian yang WAJIB dijawab minimal 1 kalimat utuh berisi alasan/bukti dari bacaan. Sertakan minWords (6 sampai 8), requiredKeywords (4–6 kata kunci bukti yang mungkin ditulis siswa, huruf kecil, satu kata per item), longAnswerPlaceholder, dan sampleAnswer (contoh 1–2 kalimat utuh).`,
+      `3. type="long_answer" (gabungan doc-1 & doc-2): pertanyaan uraian terbuka yang mengajak siswa menulis minimal 1 kalimat utuh dengan bahasamu sendiri yang berkaitan erat dengan soal dan bacaan (penilaian AI mengutamakan relevansi makna, bukan hafalan kata kunci baku). Sertakan minWords (6 sampai 8), requiredKeywords (opsional, 3–4 topik rujukan saja), longAnswerPlaceholder, dan sampleAnswer (contoh 1–2 kalimat utuh sebagai panduan makna).`,
       `Dunia: ${worldNameEn} (${worldNameId}) — Level ${levelNumber} (${literacyLevel}).`,
       textTypeName ? `Jenis Teks: ${textTypeName}.` : '',
       `Aturan: kembalikan HANYA JSON valid. Gaya petualangan ramah (hindari kata "ujian"). lyraFallbackHint = 1 pertanyaan pemantik tanpa membocorkan jawaban.`,

@@ -106,7 +106,7 @@ test('evaluateShortAnswer normalizes punctuation and casing across match modes',
   );
 });
 
-test('evaluateLongAnswer enforces at least one complete sentence and evidence keywords', () => {
+test('evaluateLongAnswer enforces sentence completeness and anti-spam without rigid keyword lock', () => {
   const step = WORLD1_MISSION_1.steps[5];
   assert.equal(countAnswerWords('   '), 0);
   assert.equal(countAnswerWords('Banyak penjelajah gagal karena terburu-buru.'), 6);
@@ -116,14 +116,11 @@ test('evaluateLongAnswer enforces at least one complete sentence and evidence ke
     evaluateLongAnswer(step, 'altar altar altar altar altar altar altar').correct,
     false
   );
-  assert.equal(
-    evaluateLongAnswer(step, 'Saya tidak suka berjalan di hutan pada pagi hari yang sangat dingin sekali').correct,
-    false
-  );
+  // Parafrase bebas tanpa kata kunci baku tetap diterima pada validasi lokal (relevansi dinilai oleh AI)
   assert.equal(
     evaluateLongAnswer(
       step,
-      'Banyak penjelajah gagal karena terlalu terburu-buru dan tidak berhenti lima detik di depan altar batu.'
+      'Mereka tidak mau bersabar dan melewatkan aturan diam sejenak sebelum masuk.'
     ).correct,
     true
   );

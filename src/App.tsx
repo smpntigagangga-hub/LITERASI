@@ -10,6 +10,7 @@ import {
   Gem,
   Home,
   Loader2,
+  Lock,
   LogOut,
   ShieldCheck,
   Sparkles,
@@ -87,6 +88,13 @@ function LiteraShell() {
   const [lyraStatus, setLyraStatus] = useState<LyraStatus | null>(null);
   const [generatingWorldId, setGeneratingWorldId] = useState<string | null>(null);
   const [missionError, setMissionError] = useState<string | null>(null);
+  const [isMissionActive, setIsMissionActive] = useState(false);
+
+  useEffect(() => {
+    if (studentTab !== 'mission') {
+      setIsMissionActive(false);
+    }
+  }, [studentTab]);
 
   const loadCatalog = useCallback(async () => {
     if (!profile) return;
@@ -178,6 +186,8 @@ function LiteraShell() {
   // Saat Admin/Guru membuka Pratinjau Siswa, seluruh aturan kunci berurutan harus
   // berjalan persis seperti akun SISWA sungguhan (Tahap 2–6 terkunci sampai tahap sebelumnya selesai).
   const effectiveStudentViewRole = previewStudent ? 'SISWA' : profile.role;
+  // Nonaktifkan tombol Keluar ketika siswa sedang berada di halaman tugas atau menjawab soal
+  const isLogoutDisabled = !isRolePanel && studentTab === 'mission' && isMissionActive;
 
   async function launchWorldMission(
     targetWorld: WorldConfig,
@@ -326,11 +336,21 @@ function LiteraShell() {
           )}
           <button
             type="button"
-            onClick={signOut}
-            className="w-full flex items-center gap-2.5 h-10 px-3.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 transition-colors cursor-pointer"
+            disabled={isLogoutDisabled}
+            onClick={isLogoutDisabled ? undefined : signOut}
+            title={
+              isLogoutDisabled
+                ? 'Tombol Keluar dinonaktifkan selama berada di halaman tugas atau menjawab soal'
+                : 'Keluar dari akun'
+            }
+            className={`w-full flex items-center gap-2.5 h-10 px-3.5 rounded-lg text-xs font-medium transition-colors ${
+              isLogoutDisabled
+                ? 'text-slate-500 bg-slate-900/40 border border-slate-800 cursor-not-allowed opacity-70'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 cursor-pointer'
+            }`}
           >
-            <LogOut className="w-4 h-4" />
-            Keluar
+            {isLogoutDisabled ? <Lock className="w-4 h-4 shrink-0" /> : <LogOut className="w-4 h-4 shrink-0" />}
+            <span>{isLogoutDisabled ? 'Keluar (Terkunci)' : 'Keluar'}</span>
           </button>
         </div>
       </aside>
@@ -357,11 +377,25 @@ function LiteraShell() {
             )}
             <button
               type="button"
-              onClick={signOut}
-              aria-label="Keluar dari akun"
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-300 hover:bg-slate-800"
+              disabled={isLogoutDisabled}
+              onClick={isLogoutDisabled ? undefined : signOut}
+              aria-label={
+                isLogoutDisabled
+                  ? 'Keluar dinonaktifkan selama mengerjakan tugas'
+                  : 'Keluar dari akun'
+              }
+              title={
+                isLogoutDisabled
+                  ? 'Tombol Keluar dinonaktifkan selama berada di halaman tugas atau menjawab soal'
+                  : 'Keluar dari akun'
+              }
+              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+                isLogoutDisabled
+                  ? 'text-slate-500 bg-slate-900/40 cursor-not-allowed opacity-60'
+                  : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
+              }`}
             >
-              <LogOut className="w-4 h-4" />
+              {isLogoutDisabled ? <Lock className="w-4 h-4" /> : <LogOut className="w-4 h-4" />}
             </button>
           </div>
         </header>
@@ -524,6 +558,7 @@ function LiteraShell() {
                     onBack={() => setStudentTab(activeMissionMeta.returnTab || 'dashboard')}
                     onGoToWorlds={() => setStudentTab('worlds')}
                     onProgressUpdated={refreshUserData}
+                    onMissionActiveChange={setIsMissionActive}
                   />
                 );
               })()}

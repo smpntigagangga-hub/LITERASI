@@ -32,7 +32,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CrystalSocket } from '../../components/LiteraEmblem';
 import { useAuth } from '../../context/AuthContext';
 import { WORLD1_MISSION_1, type PlayableQuest } from '../../data/questWorld1';
@@ -49,11 +49,15 @@ import {
   computeStepHonestyScore,
   type MissionCompletionResult,
 } from '../../lib/literaLogic';
+import {
+  evaluateLongAnswerViaAi,
+  type LongAnswerRelevance,
+} from '../../lib/aiQuestClient';
 import { askLyraBackend } from '../../lib/lyraClient';
 import {
+  checkLongAnswerFormat,
   countAnswerWords,
   evaluateComplexMc,
-  evaluateLongAnswer,
   evaluateMatching,
   evaluateMultipleChoice,
   evaluateShortAnswer,
@@ -85,6 +89,7 @@ interface MissionArenaViewProps {
   onBack: () => void;
   onGoToWorlds: () => void;
   onProgressUpdated: () => Promise<void>;
+  onMissionActiveChange?: (isActive: boolean) => void;
 }
 
 function getTypeIcon(type: QuestionType) {
@@ -116,6 +121,7 @@ export function MissionArenaView({
   onBack,
   onGoToWorlds,
   onProgressUpdated,
+  onMissionActiveChange,
 }: MissionArenaViewProps) {
   const { signOutWithReason } = useAuth();
   const quest = questOverride || WORLD1_MISSION_1;
@@ -146,7 +152,25 @@ export function MissionArenaView({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [result, setResult] = useState<MissionCompletionResult | null>(null);
   const [suspendingAccount, setSuspendingAccount] = useState(false);
+  const [evaluatingLongAnswer, setEvaluatingLongAnswer] = useState(false);
+  const [longAnswerAnalysis, setLongAnswerAnalysis] = useState<{
+    relevanceLevel: LongAnswerRelevance;
+    provider: string;
+  } | null>(null);
+  const [longAnswerAiError, setLongAnswerAiError] = useState<string | null>(null);
   const suspendingRef = useRef(false);
+
+  // Beri tahu Shell aplikasi bahwa siswa sedang berada di halaman tugas / menjawab soal
+  useEffect(() => {
+    const active = phase === 'intro' || phase === 'play';
+    onMissionActiveChange?.(active);
+  }, [phase, onMissionActiveChange]);
+
+  useEffect(() => {
+    return () => {
+      onMissionActiveChange?.(false);
+    };
+  }, [onMissionActiveChange]);
 
   const antiCheatEnabled = gameSettings?.antiCheatEnabled ?? true;
   const maxTabWarnings = Math.max(1, gameSettings?.maxTabWarnings ?? 3);
@@ -219,6 +243,9 @@ export function MissionArenaView({
     setStepCleared(false);
     setLyraHintText(null);
     setLyraHintProvider(null);
+    setEvaluatingLongAnswer(false);
+    setLongAnswerAnalysis(null);
+    setLongAnswerAiError(null);
   }
 
   function resetMission() {
@@ -274,11 +301,54 @@ export function MissionArenaView({
     recordSubmissionResult(evalRes);
   }
 
-  function handleCheckLongAnswer(e?: FormEvent) {
+  async function handleCheckLongAnswer(e?: FormEvent) {
     if (e) e.preventDefault();
-    if (stepCleared || antiCheat.locked) return;
-    const evalRes = evaluateLongAnswer(currentStep, typedAnswer);
-    recordSubmissionResult(evalRes);
+    if (stepCleared || antiCheat.locked || evaluatingLongAnswer) return;
+
+    setLongAnswerAiError(null);
+    setLongAnswerAnalysis(null);
+
+    const formatIssue = checkLongAnswerFormat(currentStep, typedAnswer);
+    if (formatIssue) {
+      recordSubmissionResult(formatIssue);
+      return;
+    }
+
+    setEvaluatingLongAnswer(true);
+    setFeedback(null);
+
+    // Sertakan kedua dokumen bacaan (ringkas & terpotong aman) agar analisis lintas dokumen akurat
+    const combinedContext = quest.documents
+      .map((doc) => {
+        const body = doc.paragraphs.map((p) => `${p.heading}: ${p.text}`).join('\n');
+        return `[${doc.label} — ${doc.title}]\n${body}`;
+      })
+      .join('\n\n')
+      .slice(0, 3200);
+
+    const aiRes = await evaluateLongAnswerViaAi({
+      prompt: currentStep.prompt,
+      readingContext: combinedContext,
+      studentAnswer: typedAnswer.trim(),
+      sampleAnswer: currentStep.sampleAnswer,
+      minWords: currentStep.minWords,
+    });
+
+    setEvaluatingLongAnswer(false);
+
+    if (!aiRes.ok) {
+      setLongAnswerAiError(aiRes.error);
+      return;
+    }
+
+    setLongAnswerAnalysis({
+      relevanceLevel: aiRes.relevanceLevel,
+      provider: aiRes.provider,
+    });
+    recordSubmissionResult({
+      correct: aiRes.isCorrect,
+      feedback: aiRes.analysis,
+    });
   }
 
   async function handleAskLyra() {
@@ -1147,16 +1217,17 @@ export function MissionArenaView({
                   <textarea
                     id={`long-answer-${currentStep.id}`}
                     rows={4}
-                    disabled={stepCleared}
+                    disabled={stepCleared || evaluatingLongAnswer}
                     maxLength={800}
                     value={typedAnswer}
                     onChange={(e) => {
                       setCheckedAttempt(false);
+                      setLongAnswerAiError(null);
                       setTypedAnswer(e.target.value);
                     }}
                     placeholder={
                       currentStep.longAnswerPlaceholder ||
-                      'Tulis jawaban lengkap minimal 1 kalimat utuh beserta bukti atau alasan dari bacaan...'
+                      'Tulis jawaban lengkap minimal 1 kalimat utuh dengan bahasamu sendiri...'
                     }
                     className={`w-full p-4 rounded-xl bg-[#0B1221] border text-sm text-slate-100 placeholder:text-slate-500 leading-relaxed focus:outline-none disabled:opacity-80 resize-y ${
                       stepCleared
@@ -1165,24 +1236,43 @@ export function MissionArenaView({
                     }`}
                   />
                   <p className="text-[11px] text-slate-400">
-                    Pastikan jawabanmu berupa kalimat utuh (bukan hanya 1–2 kata) dan memuat alasan
-                    atau bukti dari dokumen bacaan.
+                    Gunakan bahasamu sendiri (tidak terpaku pada kata kunci baku). AI akan langsung
+                    menilai dan menganalisis keterkaitan jawabanmu dengan soal & bacaan.
                   </p>
                 </div>
+
+                {longAnswerAiError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl p-3.5 text-xs leading-relaxed border bg-red-950/45 border-red-400/40 text-red-100"
+                  >
+                    {longAnswerAiError}
+                  </div>
+                )}
 
                 {!stepCleared && (
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                    disabled={evaluatingLongAnswer}
+                    className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-70 text-slate-950 text-xs font-semibold cursor-pointer"
                   >
-                    <Check className="w-4 h-4" />
-                    Periksa Kalimat Jawaban
+                    {evaluatingLongAnswer ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        AI sedang menganalisis...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4" />
+                        Nilai & Analisis dengan AI
+                      </>
+                    )}
                   </button>
                 )}
 
                 {stepCleared && currentStep.sampleAnswer && (
                   <div className="rounded-xl bg-emerald-950/30 border border-emerald-500/30 p-3 text-xs text-emerald-100/90 space-y-1">
-                    <p className="font-semibold text-emerald-300">Contoh kalimat rujukan:</p>
+                    <p className="font-semibold text-emerald-300">Contoh rujukan jawaban:</p>
                     <p className="leading-relaxed">{currentStep.sampleAnswer}</p>
                   </div>
                 )}
@@ -1193,13 +1283,26 @@ export function MissionArenaView({
           {feedback && (
             <div
               role="status"
-              className={`rounded-xl p-4 text-sm leading-relaxed border ${
+              className={`rounded-xl p-4 text-sm leading-relaxed border space-y-1.5 ${
                 feedback.correct
                   ? 'bg-emerald-950/45 border-emerald-400/35 text-emerald-100'
                   : 'bg-amber-950/45 border-amber-400/35 text-amber-100'
               }`}
             >
-              {feedback.text}
+              {currentType === 'long_answer' && longAnswerAnalysis && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-cyan-200">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Analisis AI ·{' '}
+                    {longAnswerAnalysis.relevanceLevel === 'relevan'
+                      ? 'Relevan dengan Soal'
+                      : longAnswerAnalysis.relevanceLevel === 'kurang_relevan'
+                        ? 'Kurang Relevan'
+                        : 'Belum Relevan'}
+                  </span>
+                </div>
+              )}
+              <p>{feedback.text}</p>
             </div>
           )}
 

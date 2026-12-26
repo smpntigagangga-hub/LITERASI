@@ -47,7 +47,8 @@ export const QUESTION_TYPE_META: Record<QuestionType, QuestionTypeMeta> = {
     type: 'long_answer',
     label: 'Jawaban Panjang (Min. 1 Kalimat Utuh)',
     shortLabel: 'Jawaban Panjang',
-    instruction: 'Tulis jawaban lengkap minimal 1 kalimat utuh yang disertai alasan/bukti dari bacaan.',
+    instruction:
+      'Tulis minimal 1 kalimat utuh dengan bahasamu sendiri. AI akan menilai dan langsung menganalisis keterkaitan jawabanmu dengan soal & bacaan.',
   },
 };
 
@@ -317,14 +318,15 @@ export function countAnswerWords(text: string): number {
 }
 
 /**
- * Evaluasi jawaban panjang minimal 1 kalimat utuh:
- * - Memeriksa jumlah kata minimum (default 6 kata) dan variasi kata unik (mencegah spam kata sama).
- * - Jika step menyediakan requiredKeywords, minimal separuh kata kunci (min 1, maks 2) harus muncul.
+ * Pemeriksaan format awal jawaban panjang sebelum dikirim ke penilai AI:
+ * - Minimal 1 kalimat utuh (default >= 6 kata bermakna).
+ * - Anti-spam kata berulang.
+ * Tidak membatasi diksi/kata kunci siswa agar siswa bebas mengeksplor kalimatnya sendiri.
  */
-export function evaluateLongAnswer(
+export function checkLongAnswerFormat(
   step: StoredWorldQuestStep,
   typedText: string
-): EvalResult {
+): EvalResult | null {
   const raw = typedText.trim();
   const cleaned = normalizeAnswerText(raw);
   const minWords = Math.max(4, Math.min(30, Math.round(step.minWords || 6)));
@@ -333,7 +335,7 @@ export function evaluateLongAnswer(
     return {
       correct: false,
       incomplete: true,
-      feedback: `Tulis jawabanmu dalam minimal 1 kalimat utuh (minimal ${minWords} kata).`,
+      feedback: `Tulis jawabanmu dalam minimal 1 kalimat utuh (minimal ${minWords} kata) dengan bahasamu sendiri.`,
     };
   }
 
@@ -346,7 +348,7 @@ export function evaluateLongAnswer(
     return {
       correct: false,
       incomplete: true,
-      feedback: `Jawaban masih terlalu singkat (${words.length}/${minWords} kata). Susun minimal 1 kalimat utuh yang lengkap dan jelas.`,
+      feedback: `Jawaban masih terlalu singkat (${words.length}/${minWords} kata). Susun minimal 1 kalimat utuh agar AI dapat menganalisis keterkaitannya dengan soal.`,
     };
   }
 
@@ -355,44 +357,39 @@ export function evaluateLongAnswer(
       correct: false,
       incomplete: false,
       feedback:
-        'Jawaban terlihat mengulang kata yang sama. Tuliskan 1 kalimat utuh dengan gagasan dan alasan yang jelas berdasarkan bacaan.',
+        'Jawaban terlihat mengulang kata yang sama. Sampaikan gagasanmu dengan kalimat utuh yang berkaitan dengan pertanyaan.',
     };
   }
 
+  return null;
+}
+
+/**
+ * Evaluasi lokal non-kaku untuk jawaban panjang:
+ * - Memeriksa kelengkapan minimal 1 kalimat utuh & variasi kata unik.
+ * - Tidak menolak jawaban hanya karena tidak memakai kata kunci persis (keterkaitan makna dinilai oleh AI).
+ */
+export function evaluateLongAnswer(
+  step: StoredWorldQuestStep,
+  typedText: string
+): EvalResult {
+  const formatIssue = checkLongAnswerFormat(step, typedText);
+  if (formatIssue) return formatIssue;
+
+  const cleaned = normalizeAnswerText(typedText);
   const keywords = (step.requiredKeywords || [])
     .map((k) => normalizeAnswerText(k))
     .filter(Boolean);
-
-  if (keywords.length === 0) {
-    return {
-      correct: true,
-      feedback:
-        step.successFeedback ||
-        'Bagus! Jawabanmu sudah berupa kalimat utuh dan jelas berdasarkan bacaan.',
-    };
-  }
-
   const matchedKeywords = keywords.filter((kw) => cleaned.includes(kw));
-  const needed = Math.min(2, Math.max(1, Math.ceil(keywords.length / 2)));
-
-  if (matchedKeywords.length >= needed) {
-    return {
-      correct: true,
-      correctCount: matchedKeywords.length,
-      totalCount: keywords.length,
-      feedback:
-        step.successFeedback ||
-        'Hebat! Jawaban panjangmu tersusun dalam kalimat utuh dan didukung bukti penting dari bacaan.',
-    };
-  }
 
   return {
-    correct: false,
-    correctCount: matchedKeywords.length,
-    totalCount: keywords.length,
+    correct: true,
+    correctCount: keywords.length > 0 ? matchedKeywords.length : undefined,
+    totalCount: keywords.length > 0 ? keywords.length : undefined,
     feedback:
-      step.retryFeedback ||
-      `Kalimatmu sudah cukup panjang, namun bukti utama dari bacaan belum lengkap. Coba kaitkan jawabanmu dengan isi teks yang diminta.`,
+      step.successFeedback ||
+      'Bagus! Jawabanmu sudah tersusun dalam kalimat utuh dengan bahasamu sendiri.',
   };
 }
+
 

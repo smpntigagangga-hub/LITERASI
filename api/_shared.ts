@@ -53,7 +53,10 @@ export function getGeminiKey(): string | null {
 export function getGeminiClient(): GoogleGenAI | null {
   const apiKey = getGeminiKey();
   if (!apiKey) return null;
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
 }
 
 export function parseJsonBody(req: VercelLikeRequest): Record<string, unknown> {
@@ -392,4 +395,207 @@ export function normalizeGeneratedStep(
     ).slice(0, 80),
   };
 }
+
+export type LongAnswerRelevance = 'relevan' | 'kurang_relevan' | 'belum_relevan';
+
+export interface LongAnswerEvalInput {
+  prompt: string;
+  readingContext: string;
+  studentAnswer: string;
+  sampleAnswer?: string;
+  minWords?: number;
+}
+
+export interface LongAnswerEvalOutput {
+  isCorrect: boolean;
+  relevanceLevel: LongAnswerRelevance;
+  analysis: string;
+  provider: string;
+}
+
+export class LongAnswerAiError extends Error {
+  status: number;
+  code: string;
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function normalizeLongAnswerAiPayload(
+  parsed: Record<string, unknown>,
+  provider: string
+): LongAnswerEvalOutput {
+  const rawLevel = typeof parsed.relevanceLevel === 'string' ? parsed.relevanceLevel.trim().toLowerCase() : '';
+  const isCorrect = Boolean(parsed.isCorrect);
+  const relevanceLevel: LongAnswerRelevance =
+    rawLevel === 'relevan' || rawLevel === 'kurang_relevan' || rawLevel === 'belum_relevan'
+      ? rawLevel
+      : isCorrect
+        ? 'relevan'
+        : 'kurang_relevan';
+  const rawAnalysis =
+    typeof parsed.analysis === 'string' ? parsed.analysis.trim() : '';
+  const fallbackAnalysis = isCorrect
+    ? 'Bagus! Jawabanmu sudah relevan dengan pertanyaan dan isi bacaan.'
+    : 'Jawabanmu belum cukup berkaitan dengan inti pertanyaan berdasarkan bacaan. Coba kaitkan lagi alasanmu dengan konteks teks.';
+  return {
+    isCorrect: relevanceLevel === 'relevan' ? true : isCorrect && relevanceLevel !== 'belum_relevan',
+    relevanceLevel,
+    analysis: (rawAnalysis || fallbackAnalysis).slice(0, 650),
+    provider,
+  };
+}
+
+/**
+ * Penilaian & analisis langsung berbasis AI untuk soal Jawaban Panjang.
+ * Fokus pada keterkaitan makna jawaban dengan soal & bacaan — tidak kaku pada kata kunci.
+ */
+export async function evaluateLongAnswerWithAi(
+  input: LongAnswerEvalInput
+): Promise<LongAnswerEvalOutput> {
+  const prompt = input.prompt.trim().slice(0, 600);
+  const readingContext = input.readingContext.trim().slice(0, 3200);
+  const studentAnswer = input.studentAnswer.trim().slice(0, 1000);
+  const sampleAnswer = input.sampleAnswer ? input.sampleAnswer.trim().slice(0, 450) : '';
+  const minWords = Math.max(4, Math.min(30, Math.round(input.minWords || 6)));
+
+  const systemInstruction = [
+    'Kamu adalah guru penilai literasi SMP berbahasa Indonesia yang objektif, hangat, dan membangun.',
+    'Tugasmu menilai dan langsung menganalisis jawaban uraian siswa (Jawaban Panjang).',
+    'ATURAN PENILAIAN WAJIB:',
+    '1. JANGAN terpaku pada kecocokan kata kunci persis. Biarkan siswa mengeksplorasi kalimat dan diksinya sendiri (sinonim, parafrase, gaya bahasa sendiri).',
+    '2. Acuan utama kebenaran adalah: apakah jawaban siswa berupa minimal 1 kalimat utuh yang bermakna, masuk akal, dan RELEVAN/BERKAITAN dengan pertanyaan serta konteks bacaan.',
+    '3. Abaikan salah ketik kecil, huruf besar-kecil, atau tanda baca selama makna utamanya jelas dan tepat.',
+    '4. Tetapkan isCorrect=true dan relevanceLevel="relevan" jika jawaban secara makna sudah menjawab inti soal dan selaras dengan bacaan.',
+    '5. Tetapkan isCorrect=false dan relevanceLevel="kurang_relevan" jika jawaban menyentuh topik tetapi belum menjawab inti pertanyaan atau kurang nyambung dengan bacaan.',
+    '6. Tetapkan isCorrect=false dan relevanceLevel="belum_relevan" jika jawaban melenceng dari soal, asal-asalan, bertentangan dengan fakta bacaan, atau bukan kalimat bermakna.',
+    '7. Tulis field "analysis" dalam bahasa Indonesia yang ramah, ringkas (2–3 kalimat), dan langsung menganalisis keterkaitan jawaban siswa dengan soal/bacaan. Jika belum benar, beri arahan perbaikan tanpa membocorkan jawaban contoh mentah-mentah.',
+    'Balas HANYA dalam JSON valid sesuai skema.',
+  ].join('\n');
+
+  const userPayload = [
+    readingContext ? `Teks Bacaan:\n${readingContext}` : '',
+    `Pertanyaan:\n${prompt}`,
+    sampleAnswer ? `Rujukan Makna (bukan satu-satunya kalimat yang benar, hanya panduan relevansi):\n${sampleAnswer}` : '',
+    `Minimum kata panduan: ${minWords} kata.`,
+    `Jawaban Siswa:\n"${studentAnswer}"`,
+    'Nilai keterkaitan makna jawaban siswa terhadap pertanyaan dan bacaan, lalu tulis analisis singkat.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const gemini = getGeminiClient();
+  const deepseekKey = getDeepSeekKey();
+
+  if (!gemini && !deepseekKey) {
+    throw new LongAnswerAiError(
+      'Layanan AI penilai jawaban panjang belum dikonfigurasi di server.',
+      503,
+      'AI_KEY_MISSING'
+    );
+  }
+
+  let lastErr: unknown = null;
+
+  if (gemini) {
+    try {
+      const interaction = await withTimeout(
+        gemini.interactions.create({
+          model: GEMINI_FAST_MODEL,
+          system_instruction: systemInstruction,
+          input: userPayload,
+          store: false,
+          generation_config: { thinking_level: 'minimal' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                isCorrect: {
+                  type: 'boolean',
+                  description: 'true bila jawaban relevan dan menjawab inti soal sesuai bacaan.',
+                },
+                relevanceLevel: {
+                  type: 'string',
+                  description: 'Salah satu dari: relevan, kurang_relevan, belum_relevan.',
+                },
+                analysis: {
+                  type: 'string',
+                  description: 'Analisis langsung 2-3 kalimat ramah dalam bahasa Indonesia mengenai keterkaitan jawaban siswa dengan soal dan bacaan.',
+                },
+              },
+              required: ['isCorrect', 'relevanceLevel', 'analysis'],
+            },
+          },
+        }),
+        18000,
+        'Evaluasi AI Jawaban Panjang'
+      );
+
+      const rawText = interaction.output_text?.trim();
+      if (!rawText) {
+        throw new Error('Respons penilaian AI kosong.');
+      }
+      const parsed = extractJsonObject(rawText);
+      return normalizeLongAnswerAiPayload(parsed, GEMINI_FAST_MODEL);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  if (deepseekKey) {
+    try {
+      const response = await withTimeout(
+        fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${deepseekKey}`,
+          },
+          body: JSON.stringify({
+            model: 'deepseek-chat',
+            messages: [
+              {
+                role: 'system',
+                content: `${systemInstruction}\nFormat JSON wajib: {"isCorrect":boolean,"relevanceLevel":"relevan"|"kurang_relevan"|"belum_relevan","analysis":"..."}`,
+              },
+              { role: 'user', content: userPayload },
+            ],
+            max_tokens: 320,
+            temperature: 0.3,
+          }),
+        }),
+        18000,
+        'Evaluasi DeepSeek Jawaban Panjang'
+      );
+
+      const data = (await response.json().catch(() => ({}))) as {
+        choices?: { message?: { content?: string } }[];
+        error?: { message?: string };
+      };
+      if (!response.ok) {
+        throw new Error(data.error?.message || `DeepSeek HTTP ${response.status}`);
+      }
+      const rawContent = data.choices?.[0]?.message?.content?.trim();
+      if (!rawContent) {
+        throw new Error('Respons DeepSeek kosong.');
+      }
+      const parsed = extractJsonObject(rawContent);
+      return normalizeLongAnswerAiPayload(parsed, 'deepseek');
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  const msg = lastErr instanceof Error ? lastErr.message : String(lastErr || 'Gagal menilai jawaban.');
+  throw new LongAnswerAiError(
+    `AI belum dapat menganalisis jawaban saat ini: ${msg.slice(0, 140)}`,
+    502,
+    'AI_EVAL_ERROR'
+  );
+}
+
 
