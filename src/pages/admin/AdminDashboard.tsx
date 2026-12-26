@@ -9,6 +9,7 @@ import {
   Compass,
   Database,
   Eye,
+  FileText,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -26,8 +27,10 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   deleteSchoolClass,
   fetchAiInteractions,
+  fetchAllStudentProgress,
   fetchAllUsers,
   fetchClasses,
+  fetchMissionAttempts,
   fetchSecurityLogs,
   saveSchoolClass,
   seedInitialCatalog,
@@ -40,9 +43,11 @@ import type {
   Competency,
   GameSettings,
   LyraStatus,
+  MissionAttemptRecord,
   SchoolClass,
   SecurityLog,
   StoredWorldQuest,
+  StudentProgress,
   UserProfile,
   UserRole,
   WorldConfig,
@@ -53,6 +58,7 @@ import {
   RoadmapAdminPanel,
   SettingsAdminPanel,
 } from './AdminControlPanels';
+import { AdminReportsPanel } from './AdminReportsPanel';
 import { LoginSettingsPanel } from './LoginSettingsPanel';
 import { WorldEditorPanel } from './WorldEditorPanel';
 
@@ -74,6 +80,7 @@ const ADMIN_MENU: { id: AdminMenuSection; label: string; icon: typeof LayoutDash
   { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
   { id: 'users', label: 'Pengguna & Peran', icon: Users },
   { id: 'classes', label: 'Manajemen Kelas', icon: GraduationCap },
+  { id: 'reports', label: 'Laporan Pengguna', icon: FileText },
   { id: 'worlds', label: 'Enam Dunia', icon: Compass },
   { id: 'competencies', label: 'Kompetensi', icon: BookOpen },
   { id: 'lyra-settings', label: 'AI Lyra', icon: Sparkles },
@@ -100,6 +107,8 @@ export function AdminDashboard({
   const [section, setSection] = useState<AdminMenuSection>('overview');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [progressList, setProgressList] = useState<StudentProgress[]>([]);
+  const [missionAttempts, setMissionAttempts] = useState<MissionAttemptRecord[]>([]);
   const [securityLogs, setSecurityLogs] = useState<SecurityLog[]>([]);
   const [aiLogs, setAiLogs] = useState<AiInteractionLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,14 +125,18 @@ export function AdminDashboard({
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     try {
-      const [uList, cList, sLogs, aLogs] = await Promise.all([
+      const [uList, cList, pList, mAttempts, sLogs, aLogs] = await Promise.all([
         fetchAllUsers(),
         fetchClasses('ADMIN'),
+        fetchAllStudentProgress(),
+        fetchMissionAttempts('ADMIN', profile.uid),
         fetchSecurityLogs(),
         fetchAiInteractions('ADMIN', profile.uid),
       ]);
       setUsers(uList);
       setClasses(cList);
+      setProgressList(pList);
+      setMissionAttempts(mAttempts);
       setSecurityLogs(sLogs);
       setAiLogs(aLogs);
     } finally {
@@ -453,6 +466,17 @@ export function AdminDashboard({
             ))}
           </div>
         </div>
+      )}
+
+      {section === 'reports' && (
+        <AdminReportsPanel
+          users={users}
+          classes={classes}
+          competencies={competencies}
+          progressList={progressList}
+          missionAttempts={missionAttempts}
+          loading={loading}
+        />
       )}
 
       {section === 'worlds' && (

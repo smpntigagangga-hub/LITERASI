@@ -194,6 +194,33 @@ export interface SecurityLog {
   createdAt?: unknown;
 }
 
+export interface MissionStepAttemptDetail {
+  stageNumber: number;
+  title: string;
+  questionType: string;
+  attempts: number;
+  score: number;
+}
+
+export interface MissionAttemptRecord {
+  id?: string;
+  uid: string;
+  questId: string;
+  questTitle: string;
+  worldId: string;
+  competencyId: string;
+  masteryScore: number;
+  totalSteps: number;
+  firstTryCorrectCount: number;
+  multiTryCount: number;
+  totalAttempts: number;
+  wrongAttempts: number;
+  tabWarnings: number;
+  lockedByAntiCheat: boolean;
+  stepDetails: MissionStepAttemptDetail[];
+  createdAt?: unknown;
+}
+
 export interface LyraStatus {
   provider: string;
   model: string;
@@ -234,6 +261,7 @@ export type AdminMenuSection =
   | 'overview'
   | 'users'
   | 'classes'
+  | 'reports'
   | 'worlds'
   | 'competencies'
   | 'lyra-settings'

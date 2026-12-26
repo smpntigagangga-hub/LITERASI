@@ -31,6 +31,7 @@ import type {
   GameSettings,
   GradeLevel,
   LoginBrandingConfig,
+  MissionAttemptRecord,
   QuestItem,
   SchoolClass,
   SecurityLog,
@@ -423,6 +424,70 @@ export async function fetchSecurityLogs(): Promise<SecurityLog[]> {
     }));
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'securityLogs');
+  }
+}
+
+export async function saveMissionAttempt(
+  entry: Omit<MissionAttemptRecord, 'id' | 'createdAt'>
+): Promise<void> {
+  try {
+    await addDoc(collection(db, 'missionAttempts'), {
+      uid: entry.uid,
+      questId: entry.questId.slice(0, 128),
+      questTitle: entry.questTitle.trim().slice(0, 140) || 'Misi Literasi',
+      worldId: entry.worldId.slice(0, 64),
+      competencyId: entry.competencyId.slice(0, 64),
+      masteryScore: Math.min(100, Math.max(0, Math.round(entry.masteryScore))),
+      totalSteps: Math.min(6, Math.max(1, Math.round(entry.totalSteps))),
+      firstTryCorrectCount: Math.min(6, Math.max(0, Math.round(entry.firstTryCorrectCount))),
+      multiTryCount: Math.min(6, Math.max(0, Math.round(entry.multiTryCount))),
+      totalAttempts: Math.min(200, Math.max(1, Math.round(entry.totalAttempts))),
+      wrongAttempts: Math.min(200, Math.max(0, Math.round(entry.wrongAttempts))),
+      tabWarnings: Math.min(100, Math.max(0, Math.round(entry.tabWarnings))),
+      lockedByAntiCheat: Boolean(entry.lockedByAntiCheat),
+      stepDetails: entry.stepDetails.slice(0, 6).map((s) => ({
+        stageNumber: Math.min(6, Math.max(1, Math.round(s.stageNumber))),
+        title: String(s.title || '').slice(0, 80),
+        questionType: String(s.questionType || 'multiple_choice').slice(0, 40),
+        attempts: Math.min(50, Math.max(1, Math.round(s.attempts))),
+        score: Math.min(100, Math.max(0, Math.round(s.score))),
+      })),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'missionAttempts');
+  }
+}
+
+export async function fetchMissionAttempts(
+  role: UserRole,
+  uid: string
+): Promise<MissionAttemptRecord[]> {
+  try {
+    const q =
+      role === 'ADMIN' || role === 'GURU'
+        ? query(collection(db, 'missionAttempts'), limit(300))
+        : query(collection(db, 'missionAttempts'), where('uid', '==', uid), limit(100));
+    const snap = await getDocs(q);
+    const items = snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<MissionAttemptRecord, 'id'>),
+    }));
+    // Urutkan terbaru di atas secara aman di client (tanpa perlu composite index)
+    return items.sort((a, b) => {
+      const ta =
+        a.createdAt && typeof (a.createdAt as { toMillis?: () => number }).toMillis === 'function'
+          ? (a.createdAt as { toMillis: () => number }).toMillis()
+          : 0;
+      const tb =
+        b.createdAt && typeof (b.createdAt as { toMillis?: () => number }).toMillis === 'function'
+          ? (b.createdAt as { toMillis: () => number }).toMillis()
+          : 0;
+      return tb - ta;
+    });
+  } catch (err) {
+    console.warn('Gagal memuat missionAttempts:', err instanceof Error ? err.message : err);
+    return [];
   }
 }
 

@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildGamificationSummary,
+  computeAttemptSummary,
   computeLevelProgressPercent,
+  computeMissionCompletionUpdate,
   computePlayerLevelFromXp,
+  computeStepHonestyScore,
   evaluateCompetencyMastery,
   getRecommendedFocusCompetency,
   getStudentActiveStageWorld,
@@ -186,4 +189,64 @@ test('strictly locks stages 2-6 until previous stage is completed and derives ac
     false
   );
   assert.equal(getStudentActiveStageWorld(cerpenWorlds, ['quest-cerpen-w1-ai'], {})?.id, 'cerpen-w2');
+});
+
+test('scores students honestly based on attempts per step (1st try vs multi-try)', () => {
+  assert.equal(computeStepHonestyScore(1), 100);
+  assert.equal(computeStepHonestyScore(2), 75);
+  assert.equal(computeStepHonestyScore(3), 55);
+  assert.equal(computeStepHonestyScore(4), 40);
+  assert.equal(computeStepHonestyScore(7), 40);
+
+  const firstTrySummary = computeAttemptSummary([1, 1, 1, 1, 1]);
+  assert.equal(firstTrySummary.masteryScore, 100);
+  assert.equal(firstTrySummary.firstTryCorrectCount, 5);
+  assert.equal(firstTrySummary.multiTryCount, 0);
+  assert.equal(firstTrySummary.totalAttempts, 5);
+
+  const multiTrySummary = computeAttemptSummary([1, 2, 3, 1, 2]);
+  assert.equal(multiTrySummary.masteryScore, 81); // (100+75+55+100+75)/5 = 81
+  assert.equal(multiTrySummary.firstTryCorrectCount, 2);
+  assert.equal(multiTrySummary.multiTryCount, 3);
+  assert.equal(multiTrySummary.totalAttempts, 9);
+  assert.ok(firstTrySummary.masteryScore > multiTrySummary.masteryScore);
+
+  const baseProgress = {
+    uid: 'u1',
+    xp: 0,
+    coins: 0,
+    playerLevel: 1,
+    title: 'New Explorer',
+    questStreak: 0,
+    crystalsFound: [],
+    completedQuestIds: [],
+    activeWorldId: 'world-1',
+    competencyScores: {},
+    aiHintsUsed: 0,
+  };
+  const perfect = computeMissionCompletionUpdate(baseProgress, {
+    questId: 'q1',
+    worldId: 'world-1',
+    competencyId: 'comp-info',
+    baseXp: 150,
+    baseCoins: 60,
+    totalSteps: 5,
+    wrongAttempts: 0,
+    stepAttemptsList: [1, 1, 1, 1, 1],
+  });
+  const retried = computeMissionCompletionUpdate(baseProgress, {
+    questId: 'q1',
+    worldId: 'world-1',
+    competencyId: 'comp-info',
+    baseXp: 150,
+    baseCoins: 60,
+    totalSteps: 5,
+    wrongAttempts: 4,
+    stepAttemptsList: [1, 2, 3, 1, 2],
+  });
+  assert.equal(perfect.masteryScore, 100);
+  assert.equal(retried.masteryScore, 81);
+  assert.equal(perfect.firstTryCorrectCount, 5);
+  assert.equal(retried.multiTryCount, 3);
+  assert.equal(retried.totalAttempts, 9);
 });

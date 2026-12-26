@@ -8,6 +8,7 @@
  * 5. Jawaban Diketik (isian singkat)
  */
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -19,20 +20,31 @@ import {
   Keyboard,
   Link2,
   Loader2,
+  Lock,
   RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Square,
   ToggleLeft,
   XCircle,
   Zap,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { CrystalSocket } from '../../components/LiteraEmblem';
 import { WORLD1_MISSION_1, type PlayableQuest } from '../../data/questWorld1';
 import { countWordsInDocuments } from '../../data/textTypeCatalog';
 import { LQ_ASSETS } from '../../data/worldCatalog';
-import { saveMissionCompletion } from '../../firebase/services';
-import { computeMissionCompletionUpdate, type MissionCompletionResult } from '../../lib/literaLogic';
+import {
+  logSecurityEvent,
+  saveMissionAttempt,
+  saveMissionCompletion,
+} from '../../firebase/services';
+import {
+  computeMissionCompletionUpdate,
+  computeStepHonestyScore,
+  type MissionCompletionResult,
+} from '../../lib/literaLogic';
 import { askLyraBackend } from '../../lib/lyraClient';
 import {
   evaluateComplexMc,
@@ -45,7 +57,14 @@ import {
   getStepType,
   normalizeAnswerText,
 } from '../../lib/questionEval';
-import type { GameSettings, LyraStatus, QuestionType, StudentProgress } from '../../types/litera';
+import { useAntiCheat } from '../../lib/useAntiCheat';
+import type {
+  GameSettings,
+  LyraStatus,
+  MissionStepAttemptDetail,
+  QuestionType,
+  StudentProgress,
+} from '../../types/litera';
 
 interface MissionArenaViewProps {
   uid: string;
@@ -103,6 +122,8 @@ export function MissionArenaView({
 
   const [feedback, setFeedback] = useState<{ correct: boolean; text: string } | null>(null);
   const [wrongAttempts, setWrongAttempts] = useState(0);
+  const [stepAttempts, setStepAttempts] = useState<Record<string, number>>({});
+  const [completedStepDetails, setCompletedStepDetails] = useState<MissionStepAttemptDetail[]>([]);
   const [stepCleared, setStepCleared] = useState(false);
 
   const [lyraHintText, setLyraHintText] = useState<string | null>(null);
@@ -113,6 +134,30 @@ export function MissionArenaView({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [result, setResult] = useState<MissionCompletionResult | null>(null);
 
+  const antiCheatEnabled = gameSettings?.antiCheatEnabled ?? true;
+  const maxTabWarnings = Math.max(1, gameSettings?.maxTabWarnings ?? 3);
+  const autoLockOnViolation = gameSettings?.autoLockOnViolation ?? false;
+  const requireTeacherUnlock = gameSettings?.requireTeacherUnlock ?? false;
+
+  const handleAntiCheatViolation = useCallback(
+    (nextCount: number, reason: string, isLocked: boolean) => {
+      logSecurityEvent(
+        uid,
+        isLocked ? 'ANTI_CHEAT_LOCKED' : 'ANTI_CHEAT_WARNING',
+        isLocked ? 'critical' : 'warning',
+        `Misi "${quest.title}" (${quest.worldId}): ${reason} (peringatan ${nextCount}/${maxTabWarnings}).`
+      ).catch(() => {});
+    },
+    [uid, quest.title, quest.worldId, maxTabWarnings]
+  );
+
+  const antiCheat = useAntiCheat({
+    enabled: phase === 'play' && antiCheatEnabled,
+    maxWarnings: maxTabWarnings,
+    autoLock: autoLockOnViolation,
+    onViolation: handleAntiCheatViolation,
+  });
+
   const currentStep = quest.steps[stepIndex];
   const currentType = getStepType(currentStep);
   const currentTypeMeta = getQuestionTypeMeta(currentType);
@@ -120,6 +165,25 @@ export function MissionArenaView({
   const activeDoc =
     quest.documents.find((d) => d.id === activeDocId) || quest.documents[0];
   const alreadyCompleted = progress.completedQuestIds.includes(quest.id);
+  const currentStepTryCount = stepAttempts[currentStep.id] || 0;
+
+  function recordSubmissionResult(evalRes: { correct: boolean; incomplete?: boolean; feedback: string }) {
+    setCheckedAttempt(true);
+    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
+
+    if (!evalRes.incomplete) {
+      setStepAttempts((prev) => ({
+        ...prev,
+        [currentStep.id]: (prev[currentStep.id] || 0) + 1,
+      }));
+    }
+
+    if (evalRes.correct) {
+      setStepCleared(true);
+    } else if (!evalRes.incomplete) {
+      setWrongAttempts((prev) => prev + 1);
+    }
+  }
 
   function clearStepInputs() {
     setSelectedChoiceId(null);
@@ -139,27 +203,23 @@ export function MissionArenaView({
     setActiveDocId(quest.documents[0].id);
     clearStepInputs();
     setWrongAttempts(0);
+    setStepAttempts({});
+    setCompletedStepDetails([]);
     setSaveError(null);
     setResult(null);
+    antiCheat.resetAntiCheat();
     setPhase('play');
   }
 
   function handleSelectSingleChoice(choiceId: string) {
-    if (stepCleared) return;
+    if (stepCleared || antiCheat.locked) return;
     const evalRes = evaluateMultipleChoice(currentStep, choiceId);
     setSelectedChoiceId(choiceId);
-    setCheckedAttempt(true);
-    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
-
-    if (evalRes.correct) {
-      setStepCleared(true);
-    } else if (!evalRes.incomplete) {
-      setWrongAttempts((prev) => prev + 1);
-    }
+    recordSubmissionResult(evalRes);
   }
 
   function toggleComplexChoice(choiceId: string) {
-    if (stepCleared) return;
+    if (stepCleared || antiCheat.locked) return;
     setCheckedAttempt(false);
     setSelectedComplexIds((prev) =>
       prev.includes(choiceId) ? prev.filter((id) => id !== choiceId) : [...prev, choiceId]
@@ -167,52 +227,28 @@ export function MissionArenaView({
   }
 
   function handleCheckComplexMc() {
-    if (stepCleared) return;
+    if (stepCleared || antiCheat.locked) return;
     const evalRes = evaluateComplexMc(currentStep, selectedComplexIds);
-    setCheckedAttempt(true);
-    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
-    if (evalRes.correct) {
-      setStepCleared(true);
-    } else if (!evalRes.incomplete) {
-      setWrongAttempts((prev) => prev + 1);
-    }
+    recordSubmissionResult(evalRes);
   }
 
   function handleCheckMatching() {
-    if (stepCleared) return;
+    if (stepCleared || antiCheat.locked) return;
     const evalRes = evaluateMatching(currentStep, matchingSelections);
-    setCheckedAttempt(true);
-    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
-    if (evalRes.correct) {
-      setStepCleared(true);
-    } else if (!evalRes.incomplete) {
-      setWrongAttempts((prev) => prev + 1);
-    }
+    recordSubmissionResult(evalRes);
   }
 
   function handleCheckTrueFalse() {
-    if (stepCleared) return;
+    if (stepCleared || antiCheat.locked) return;
     const evalRes = evaluateTrueFalse(currentStep, trueFalseSelections);
-    setCheckedAttempt(true);
-    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
-    if (evalRes.correct) {
-      setStepCleared(true);
-    } else if (!evalRes.incomplete) {
-      setWrongAttempts((prev) => prev + 1);
-    }
+    recordSubmissionResult(evalRes);
   }
 
   function handleCheckShortAnswer(e?: FormEvent) {
     if (e) e.preventDefault();
-    if (stepCleared) return;
+    if (stepCleared || antiCheat.locked) return;
     const evalRes = evaluateShortAnswer(currentStep, typedAnswer);
-    setCheckedAttempt(true);
-    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
-    if (evalRes.correct) {
-      setStepCleared(true);
-    } else if (!evalRes.incomplete) {
-      setWrongAttempts((prev) => prev + 1);
-    }
+    recordSubmissionResult(evalRes);
   }
 
   async function handleAskLyra() {
@@ -253,6 +289,18 @@ export function MissionArenaView({
 
     setSaving(true);
     setSaveError(null);
+    const stepDetails: MissionStepAttemptDetail[] = quest.steps.map((s) => {
+      const attempts = Math.max(1, stepAttempts[s.id] || 1);
+      return {
+        stageNumber: s.stageNumber,
+        title: s.title,
+        questionType: getStepType(s),
+        attempts,
+        score: computeStepHonestyScore(attempts),
+      };
+    });
+    const stepAttemptsList = stepDetails.map((d) => d.attempts);
+
     const computed = computeMissionCompletionUpdate(progress, {
       questId: quest.id,
       worldId: quest.worldId,
@@ -261,9 +309,11 @@ export function MissionArenaView({
       baseCoins: quest.coinReward,
       totalSteps: quest.steps.length,
       wrongAttempts,
+      stepAttemptsList,
       xpMultiplier: gameSettings?.xpMultiplier || 1,
     });
 
+    setCompletedStepDetails(stepDetails);
     setResult(computed);
     setPhase('complete');
 
@@ -278,6 +328,26 @@ export function MissionArenaView({
         completedQuestIds: computed.completedQuestIds,
         competencyScores: computed.competencyScores,
       });
+      try {
+        await saveMissionAttempt({
+          uid,
+          questId: quest.id,
+          questTitle: quest.title,
+          worldId: quest.worldId,
+          competencyId: quest.competencyId,
+          masteryScore: computed.masteryScore,
+          totalSteps: quest.steps.length,
+          firstTryCorrectCount: computed.firstTryCorrectCount,
+          multiTryCount: computed.multiTryCount,
+          totalAttempts: computed.totalAttempts,
+          wrongAttempts,
+          tabWarnings: antiCheat.warnings,
+          lockedByAntiCheat: antiCheat.locked,
+          stepDetails,
+        });
+      } catch (attemptErr) {
+        console.warn('Gagal menyimpan rincian riwayat percobaan:', attemptErr);
+      }
       await onProgressUpdated();
     } catch (err) {
       setSaveError(
@@ -445,13 +515,106 @@ export function MissionArenaView({
             <div className="rounded-xl bg-[#0B1221]/80 border border-cyan-500/35 p-4">
               <div className="flex items-center gap-1.5 text-xs text-cyan-300">
                 <BookOpen className="w-3.5 h-3.5" />
-                Skor Literasi
+                Skor Literasi Jujur
               </div>
               <p className="font-mono text-xl font-bold text-emerald-300 mt-1">
                 {result.masteryScore}%
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Terpisah dari XP</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Berbasis jumlah percobaan</p>
             </div>
+          </div>
+
+          {/* Ringkasan Kejujuran Percobaan & Anti-Cheating */}
+          <div className="rounded-xl bg-[#0B1221]/75 border border-slate-700/60 p-4 text-left space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-cyan-200 inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                Rincian Kejujuran & Fokus Belajar
+              </p>
+              <span className="text-[11px] text-slate-400">
+                1× benar = 100 · 2× = 75 · 3× = 55 · ≥4× = 40
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="rounded-lg bg-emerald-950/35 border border-emerald-500/30 p-2.5">
+                <p className="text-emerald-200/80">Benar 1×</p>
+                <p className="font-mono text-base font-bold text-emerald-300 mt-0.5">
+                  {result.firstTryCorrectCount}/{quest.steps.length}
+                </p>
+              </div>
+              <div className="rounded-lg bg-amber-950/35 border border-amber-500/30 p-2.5">
+                <p className="text-amber-200/80">Butuh &gt;1×</p>
+                <p className="font-mono text-base font-bold text-amber-300 mt-0.5">
+                  {result.multiTryCount}
+                </p>
+              </div>
+              <div className="rounded-lg bg-slate-900/70 border border-slate-700/60 p-2.5">
+                <p className="text-slate-400">Total Coba</p>
+                <p className="font-mono text-base font-bold text-slate-100 mt-0.5">
+                  {result.totalAttempts}×
+                </p>
+              </div>
+              <div
+                className={`rounded-lg border p-2.5 ${
+                  antiCheat.warnings > 0
+                    ? 'bg-red-950/35 border-red-500/35'
+                    : 'bg-slate-900/70 border-slate-700/60'
+                }`}
+              >
+                <p className={antiCheat.warnings > 0 ? 'text-red-200' : 'text-slate-400'}>
+                  Peringatan Fokus
+                </p>
+                <p
+                  className={`font-mono text-base font-bold mt-0.5 ${
+                    antiCheat.warnings > 0 ? 'text-red-300' : 'text-emerald-300'
+                  }`}
+                >
+                  {antiCheat.warnings}×
+                </p>
+              </div>
+            </div>
+
+            {completedStepDetails.length > 0 && (
+              <div className="overflow-x-auto pt-1">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-700/60 text-slate-400">
+                      <th className="py-1.5 pr-2 font-medium">Tahap</th>
+                      <th className="py-1.5 pr-2 font-medium">Model</th>
+                      <th className="py-1.5 pr-2 font-medium text-center">Percobaan</th>
+                      <th className="py-1.5 font-medium text-right">Skor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {completedStepDetails.map((sd) => (
+                      <tr key={sd.stageNumber}>
+                        <td className="py-1.5 pr-2 text-slate-200 font-medium">
+                          Tahap {sd.stageNumber}
+                        </td>
+                        <td className="py-1.5 pr-2 text-slate-400">
+                          {getQuestionTypeMeta(sd.questionType as QuestionType).shortLabel}
+                        </td>
+                        <td className="py-1.5 pr-2 text-center font-mono text-slate-200">
+                          {sd.attempts}×
+                        </td>
+                        <td
+                          className={`py-1.5 text-right font-mono font-bold ${
+                            sd.score === 100
+                              ? 'text-emerald-300'
+                              : sd.score >= 75
+                                ? 'text-cyan-300'
+                                : 'text-amber-300'
+                          }`}
+                        >
+                          {sd.score}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {saving && (
@@ -546,6 +709,40 @@ export function MissionArenaView({
         </div>
       </header>
 
+      {/* Bar Status Mode Fokus (Anti-Cheating Lintas Perangkat) */}
+      {antiCheatEnabled && (
+        <div
+          className={`rounded-xl px-4 py-2.5 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            antiCheat.warnings > 0
+              ? 'bg-amber-950/45 border-amber-400/45 text-amber-100'
+              : 'bg-emerald-950/30 border-emerald-500/30 text-emerald-100'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 font-medium">
+            {antiCheat.warnings > 0 ? (
+              <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" />
+            ) : (
+              <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+            )}
+            Mode Fokus Aktif — Jangan pindah tab, aplikasi, atau salin teks bacaan
+          </span>
+          <span className="font-mono text-[11px] tabular-nums">
+            Peringatan: {antiCheat.warnings}/{maxTabWarnings}
+            {currentStepTryCount > 0 ? ` · Percobaan tahap ini: ${currentStepTryCount}×` : ''}
+          </span>
+        </div>
+      )}
+
+      {antiCheat.actionNotice && (
+        <div
+          role="alert"
+          className="rounded-lg px-3.5 py-2 bg-amber-950/70 border border-amber-400/50 text-xs text-amber-100 flex items-center gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+          <span>{antiCheat.actionNotice}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Kiri: Reading Arena (2 Dokumen Bukti) */}
         <section className="lg:col-span-6 lq-panel overflow-hidden">
@@ -570,7 +767,7 @@ export function MissionArenaView({
             })}
           </div>
 
-          <div className="p-5 sm:p-6 space-y-4">
+          <div className={`p-5 sm:p-6 space-y-4 ${antiCheatEnabled ? 'select-none' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="font-display text-xl font-bold text-slate-50">{activeDoc.title}</h2>
@@ -956,6 +1153,95 @@ export function MissionArenaView({
           </div>
         </section>
       </div>
+
+      {/* Modal Peringatan Anti-Cheating */}
+      {antiCheat.showWarningModal && !antiCheat.locked && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ac-warning-title"
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="lq-panel max-w-md w-full p-6 border-amber-400/55 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-5 h-5 text-amber-300" />
+              </div>
+              <div className="space-y-1">
+                <h3 id="ac-warning-title" className="font-display text-lg font-bold text-amber-200">
+                  Peringatan Mode Fokus ({antiCheat.warnings}/{maxTabWarnings})
+                </h3>
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  {antiCheat.lastReason ||
+                    'Sistem mendeteksi kamu meninggalkan halaman misi sementara.'}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed bg-[#0B1221]/80 rounded-lg p-3 border border-slate-700/60">
+              Peringatan ini tercatat di laporan belajar dan dapat dilihat oleh guru/admin.
+              {autoLockOnViolation
+                ? ` Jika mencapai ${maxTabWarnings} peringatan, sesi misi akan dikunci otomatis.`
+                : ' Tetaplah fokus di halaman misi hingga selesai.'}
+            </p>
+            <button
+              type="button"
+              onClick={antiCheat.dismissWarning}
+              className="w-full h-11 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+            >
+              Saya Mengerti, Kembali ke Misi
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Layar Kunci Otomatis Anti-Cheating */}
+      {antiCheat.locked && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ac-locked-title"
+          className="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div className="lq-panel max-w-md w-full p-6 border-red-500/55 text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-red-500/20 border border-red-400/50 flex items-center justify-center">
+              <Lock className="w-7 h-7 text-red-300" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 id="ac-locked-title" className="font-display text-xl font-bold text-red-200">
+                Sesi Misi Terkunci
+              </h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Batas peringatan fokus ({antiCheat.warnings}/{maxTabWarnings}) telah tercapai.
+                Kejadian ini sudah tercatat dalam log keamanan dan laporan pengguna.
+              </p>
+            </div>
+            {requireTeacherUnlock ? (
+              <p className="text-xs text-amber-200 bg-amber-950/50 border border-amber-500/35 rounded-lg p-3">
+                Pengaturan admin mengharuskan konfirmasi guru/admin sebelum mengulang misi ini.
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              {!requireTeacherUnlock && (
+                <button
+                  type="button"
+                  onClick={resetMission}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-amber-400/50 text-xs font-semibold text-amber-200 hover:bg-amber-950/40 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Ulangi dari Awal
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-1.5 h-10 px-5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
+              >
+                Kembali ke Beranda
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

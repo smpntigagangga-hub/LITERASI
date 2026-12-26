@@ -157,6 +157,51 @@ export function getStudentActiveStageWorld(
   );
 }
 
+/**
+ * Skor jujur per tahap berdasarkan berapa kali percobaan hingga benar:
+ * - 1 kali jawab langsung benar = 100
+ * - 2 kali percobaan = 75
+ * - 3 kali percobaan = 55
+ * - 4 kali atau lebih = 40
+ */
+export function computeStepHonestyScore(attempts: number): number {
+  const safeAttempts = Math.max(1, Math.round(Number.isFinite(attempts) ? attempts : 1));
+  if (safeAttempts === 1) return 100;
+  if (safeAttempts === 2) return 75;
+  if (safeAttempts === 3) return 55;
+  return 40;
+}
+
+export interface AttemptScoringSummary {
+  masteryScore: number;
+  firstTryCorrectCount: number;
+  multiTryCount: number;
+  totalAttempts: number;
+  perStepScores: number[];
+}
+
+export function computeAttemptSummary(stepAttemptsList: number[]): AttemptScoringSummary {
+  if (stepAttemptsList.length === 0) {
+    return {
+      masteryScore: 0,
+      firstTryCorrectCount: 0,
+      multiTryCount: 0,
+      totalAttempts: 0,
+      perStepScores: [],
+    };
+  }
+  const normalized = stepAttemptsList.map((n) => Math.max(1, Math.round(n)));
+  const perStepScores = normalized.map((n) => computeStepHonestyScore(n));
+  const avg = perStepScores.reduce((acc, s) => acc + s, 0) / perStepScores.length;
+  return {
+    masteryScore: Math.max(40, Math.min(100, Math.round(avg))),
+    firstTryCorrectCount: normalized.filter((n) => n === 1).length,
+    multiTryCount: normalized.filter((n) => n > 1).length,
+    totalAttempts: normalized.reduce((acc, n) => acc + n, 0),
+    perStepScores,
+  };
+}
+
 export interface MissionCompletionResult {
   xp: number;
   coins: number;
@@ -170,11 +215,14 @@ export interface MissionCompletionResult {
   earnedCoins: number;
   isFirstClear: boolean;
   masteryScore: number;
+  firstTryCorrectCount: number;
+  multiTryCount: number;
+  totalAttempts: number;
 }
 
 /**
- * Menghitung pembaruan progres misi pertama dengan batas kenaikan aman
- * dan memisahkan XP/Coins dari skor kompetensi literasi (accuracyScore 0–100).
+ * Menghitung pembaruan progres misi dengan batas kenaikan aman
+ * dan memisahkan XP/Coins dari skor kompetensi literasi jujur (berbasis jumlah percobaan).
  */
 export function computeMissionCompletionUpdate(
   current: StudentProgress,
@@ -186,16 +234,32 @@ export function computeMissionCompletionUpdate(
     baseCoins: number;
     totalSteps: number;
     wrongAttempts: number;
+    stepAttemptsList?: number[];
     xpMultiplier?: number;
   }
 ): MissionCompletionResult {
   const isFirstClear = !current.completedQuestIds.includes(params.questId);
   const multiplier = Math.min(5, Math.max(0.5, params.xpMultiplier || 1));
 
-  // Akurasi literasi murni berdasarkan kesalahan baca (0–100), proporsional dengan jumlah tahap
-  const penaltyPerWrong = Math.round(54 / Math.max(3, params.totalSteps || 3));
-  const rawScore = 100 - Math.max(0, params.wrongAttempts) * penaltyPerWrong;
-  const masteryScore = Math.max(40, Math.min(100, Math.round(rawScore)));
+  let masteryScore: number;
+  let firstTryCorrectCount = 0;
+  let multiTryCount = 0;
+  let totalAttempts = Math.max(1, params.totalSteps + Math.max(0, params.wrongAttempts));
+
+  if (params.stepAttemptsList && params.stepAttemptsList.length > 0) {
+    const attemptSummary = computeAttemptSummary(params.stepAttemptsList);
+    masteryScore = attemptSummary.masteryScore;
+    firstTryCorrectCount = attemptSummary.firstTryCorrectCount;
+    multiTryCount = attemptSummary.multiTryCount;
+    totalAttempts = attemptSummary.totalAttempts;
+  } else {
+    // Fallback kompatibel untuk pemanggilan lama tanpa rincian per tahap
+    const penaltyPerWrong = Math.round(54 / Math.max(3, params.totalSteps || 3));
+    const rawScore = 100 - Math.max(0, params.wrongAttempts) * penaltyPerWrong;
+    masteryScore = Math.max(40, Math.min(100, Math.round(rawScore)));
+    multiTryCount = Math.min(params.totalSteps, Math.max(0, params.wrongAttempts));
+    firstTryCorrectCount = Math.max(0, params.totalSteps - multiTryCount);
+  }
 
   // Reward gamifikasi: replay memberi XP latihan lebih kecil & dibatasi agar aman
   const earnedXp = isFirstClear
@@ -244,6 +308,9 @@ export function computeMissionCompletionUpdate(
     earnedCoins,
     isFirstClear,
     masteryScore,
+    firstTryCorrectCount,
+    multiTryCount,
+    totalAttempts,
   };
 }
 

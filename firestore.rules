@@ -250,6 +250,36 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidMissionAttempt(data) {
+      return data.keys().hasAll([
+          'uid', 'questId', 'questTitle', 'worldId', 'competencyId',
+          'masteryScore', 'totalSteps', 'firstTryCorrectCount', 'multiTryCount',
+          'totalAttempts', 'wrongAttempts', 'tabWarnings', 'lockedByAntiCheat',
+          'stepDetails', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'questId', 'questTitle', 'worldId', 'competencyId',
+          'masteryScore', 'totalSteps', 'firstTryCorrectCount', 'multiTryCount',
+          'totalAttempts', 'wrongAttempts', 'tabWarnings', 'lockedByAntiCheat',
+          'stepDetails', 'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.questId is string && data.questId.size() >= 1 && data.questId.size() <= 128
+        && data.questTitle is string && data.questTitle.size() >= 1 && data.questTitle.size() <= 140
+        && isValidId(data.worldId)
+        && isValidId(data.competencyId)
+        && data.masteryScore is int && data.masteryScore >= 0 && data.masteryScore <= 100
+        && data.totalSteps is int && data.totalSteps >= 1 && data.totalSteps <= 6
+        && data.firstTryCorrectCount is int && data.firstTryCorrectCount >= 0 && data.firstTryCorrectCount <= 6
+        && data.multiTryCount is int && data.multiTryCount >= 0 && data.multiTryCount <= 6
+        && data.totalAttempts is int && data.totalAttempts >= 1 && data.totalAttempts <= 200
+        && data.wrongAttempts is int && data.wrongAttempts >= 0 && data.wrongAttempts <= 200
+        && data.tabWarnings is int && data.tabWarnings >= 0 && data.tabWarnings <= 100
+        && data.lockedByAntiCheat is bool
+        && data.stepDetails is list && data.stepDetails.size() >= 1 && data.stepDetails.size() <= 6
+        && data.createdAt is timestamp;
+    }
+
     function isSafeBrandingUrl(val) {
       return val is string
         && val.size() <= 250000
@@ -508,6 +538,18 @@ service cloud.firestore {
         && incoming().uid == request.auth.uid
         && incoming().createdAt == request.time;
       allow update, delete: if isValidId(interactionId) && isAdmin();
+    }
+
+    // Immutable Mission Attempt Records (honest attempt counts & anti-cheat violations)
+    match /missionAttempts/{attemptId} {
+      allow get: if isValidId(attemptId) && (isOwner(existing().uid) || isAdmin() || isTeacher());
+      allow list: if isAdmin() || isTeacher() || (isVerified() && existing().uid == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(attemptId)
+        && isValidMissionAttempt(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(attemptId) && isAdmin();
     }
 
     // Security & Admin Audit Logs

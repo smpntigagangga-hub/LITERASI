@@ -10,6 +10,7 @@ import {
   Loader2,
   Save,
   Sparkles,
+  Square,
   Trash2,
   Upload,
   X,
@@ -86,6 +87,17 @@ export function WorldEditorPanel({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // State untuk generate massal 6 dunia sekaligus
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkOverwrite, setBulkOverwrite] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{
+    currentIndex: number;
+    total: number;
+    statuses: Record<string, 'pending' | 'running' | 'done' | 'skipped' | 'error'>;
+    errors: Record<string, string>;
+  } | null>(null);
+  const bulkCancelRef = useRef(false);
 
   function openEditor(world: WorldConfig) {
     const stageMeta = getStageByWorldOrder(world.order);
@@ -190,6 +202,120 @@ export function WorldEditorPanel({
     }
   }
 
+  async function handleGenerateAllQuests() {
+    if (bulkRunning || displayedWorlds.length === 0) return;
+
+    const allAlreadyExist = displayedWorlds.every((w) => Boolean(worldQuests[w.id]));
+    const shouldOverwrite = allAlreadyExist || bulkOverwrite;
+
+    const targets = displayedWorlds.filter((w) => shouldOverwrite || !worldQuests[w.id]);
+    if (targets.length === 0) return;
+
+    const initialStatuses: Record<string, 'pending' | 'running' | 'done' | 'skipped' | 'error'> = {};
+    for (const w of displayedWorlds) {
+      initialStatuses[w.id] = shouldOverwrite || !worldQuests[w.id] ? 'pending' : 'skipped';
+    }
+
+    bulkCancelRef.current = false;
+    setBulkRunning(true);
+    setPublishMessage(null);
+    setBulkProgress({
+      currentIndex: 0,
+      total: targets.length,
+      statuses: initialStatuses,
+      errors: {},
+    });
+
+    let successCount = 0;
+    let failCount = 0;
+    const errors: Record<string, string> = {};
+
+    for (let i = 0; i < targets.length; i++) {
+      if (bulkCancelRef.current) break;
+      const world = targets[i];
+      const stageMeta =
+        LITERACY_STAGES.find((s) => s.label === world.literacyLevel) ||
+        getStageByWorldOrder(world.order);
+      const lengthSpec = getReadingLengthSpec(world.order);
+
+      setBulkProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentIndex: i + 1,
+              statuses: { ...prev.statuses, [world.id]: 'running' },
+            }
+          : prev
+      );
+
+      try {
+        const res = await generateWorldQuestViaAi({
+          worldId: world.id,
+          worldNameEn: world.nameEn,
+          worldNameId: world.nameId,
+          crystalName: world.crystalName,
+          theme: activeGenre ? `${activeGenre.name} — ${world.theme}` : world.theme,
+          introStory: world.introStory,
+          literacyLevel: world.literacyLevel || stageMeta.label,
+          literacyFocus: `${stageMeta.description} Target panjang: ${lengthSpec.label}.`,
+          competencyId: stageMeta.competencyId,
+          levelNumber: world.order,
+          textTypeName: activeGenre?.name,
+          textTypeGuide: activeGenre?.aiFormatGuide,
+        });
+
+        if (!res.ok) {
+          throw new Error(res.error);
+        }
+
+        await saveWorldQuest(res.quest, adminUid);
+        successCount++;
+        setBulkProgress((prev) =>
+          prev
+            ? {
+                ...prev,
+                statuses: { ...prev.statuses, [world.id]: 'done' },
+              }
+            : prev
+        );
+      } catch (err) {
+        failCount++;
+        const msg = err instanceof Error ? err.message.slice(0, 140) : 'Gagal memproses level ini.';
+        errors[world.id] = msg;
+        setBulkProgress((prev) =>
+          prev
+            ? {
+                ...prev,
+                statuses: { ...prev.statuses, [world.id]: 'error' },
+                errors: { ...prev.errors, [world.id]: msg },
+              }
+            : prev
+        );
+      }
+    }
+
+    await onSaved();
+    setBulkRunning(false);
+
+    const targetLabel = activeGenre ? activeGenre.name : '6 Dunia Utama (Klasik)';
+    if (bulkCancelRef.current) {
+      setPublishMessage({
+        kind: 'ok',
+        text: `Pembuatan massal dihentikan. ${successCount} level untuk "${targetLabel}" sudah tersimpan ke Firestore.`,
+      });
+    } else if (failCount === 0) {
+      setPublishMessage({
+        kind: 'ok',
+        text: `Selesai! ${successCount} tantangan AI (5 model soal) untuk "${targetLabel}" berhasil dibuat dan langsung tersimpan ke Firestore.`,
+      });
+    } else {
+      setPublishMessage({
+        kind: 'err',
+        text: `${successCount} level berhasil disimpan, ${failCount} level gagal. Anda dapat menekan tombol lagi untuk mengulangi level yang gagal.`,
+      });
+    }
+  }
+
   async function handleGenerateAiQuest() {
     if (!editingWorld) return;
     setGenerating(true);
@@ -280,16 +406,18 @@ export function WorldEditorPanel({
               melihat 6 dunia dari pilihan Admin & terbuka berurutan Level 1 → 6.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
             <select
               aria-label="Pilih jenis teks yang dikelola"
+              disabled={bulkRunning}
               value={selectedGenreId}
               onChange={(e) => {
                 setSelectedGenreId(e.target.value);
                 setEditingWorld(null);
                 setPublishMessage(null);
+                setBulkProgress(null);
               }}
-              className="h-10 px-3 rounded-lg bg-[#0B1221] border border-cyan-500/40 text-xs font-medium text-cyan-100 min-w-[230px]"
+              className="h-10 px-3 rounded-lg bg-[#0B1221] border border-cyan-500/40 text-xs font-medium text-cyan-100 min-w-[210px] disabled:opacity-60"
             >
               <option value="classic">
                 6 Dunia Utama (Klasik){publishedTypeId === 'classic' ? ' — Aktif' : ''}
@@ -300,9 +428,48 @@ export function WorldEditorPanel({
                 </option>
               ))}
             </select>
+
+            {(() => {
+              const missingCount = displayedWorlds.filter((w) => !worldQuests[w.id]).length;
+              const willOverwriteAll = missingCount === 0 || bulkOverwrite;
+              const buttonLabel = bulkRunning
+                ? `Generate ${bulkProgress?.currentIndex || 1}/${bulkProgress?.total || 6}...`
+                : willOverwriteAll
+                  ? `Generate Semua (${displayedWorlds.length} Dunia)`
+                  : `Generate Semua (${missingCount} Belum Ada)`;
+
+              return (
+                <>
+                  {bulkRunning ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        bulkCancelRef.current = true;
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Square className="w-3.5 h-3.5 fill-current" />
+                      Hentikan ({bulkProgress?.currentIndex || 0}/{bulkProgress?.total || 6})
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={displayedWorlds.length === 0 || publishingGenre}
+                      onClick={() => void handleGenerateAllQuests()}
+                      data-testid="generate-all-quests-btn"
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-55 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {buttonLabel}
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+
             <button
               type="button"
-              disabled={publishingGenre || isSelectedPublished}
+              disabled={publishingGenre || isSelectedPublished || bulkRunning}
               onClick={handlePublishGenreForStudents}
               className={`inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 isSelectedPublished
@@ -323,6 +490,95 @@ export function WorldEditorPanel({
             </button>
           </div>
         </div>
+
+        {/* Opsi timpa misi lama saat sebagian sudah ada */}
+        {displayedWorlds.some((w) => Boolean(worldQuests[w.id])) &&
+          displayedWorlds.some((w) => !worldQuests[w.id]) &&
+          !bulkRunning && (
+            <label className="inline-flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={bulkOverwrite}
+                onChange={(e) => setBulkOverwrite(e.target.checked)}
+                className="rounded border-slate-600 bg-[#0B1221] accent-violet-500"
+              />
+              <span>Timpa & perbarui juga level yang sudah memiliki Misi AI (5 model soal)</span>
+            </label>
+          )}
+
+        {/* Progres Generate Massal */}
+        {bulkProgress && (
+          <div className="rounded-xl bg-[#0B1221]/85 border border-violet-500/35 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-violet-200 flex items-center gap-1.5">
+                {bulkRunning ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-300" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+                )}
+                {bulkRunning
+                  ? `Sedang membuat tantangan AI (${bulkProgress.currentIndex} dari ${bulkProgress.total})...`
+                  : 'Ringkasan Generate Massal 6 Dunia'}
+              </span>
+              <span className="font-mono text-[11px] text-slate-400">
+                {Object.values(bulkProgress.statuses).filter((s) => s === 'done').length} selesai ·{' '}
+                {Object.values(bulkProgress.statuses).filter((s) => s === 'error').length} gagal
+              </span>
+            </div>
+
+            <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-300"
+                style={{
+                  width: `${Math.round(
+                    (Object.values(bulkProgress.statuses).filter(
+                      (s) => s === 'done' || s === 'error'
+                    ).length /
+                      Math.max(1, bulkProgress.total)) *
+                      100
+                  )}%`,
+                }}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+              {displayedWorlds.map((w) => {
+                const st = bulkProgress.statuses[w.id] || 'pending';
+                const badgeClass =
+                  st === 'done'
+                    ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
+                    : st === 'running'
+                      ? 'bg-violet-950/70 border-violet-400/60 text-violet-100'
+                      : st === 'error'
+                        ? 'bg-red-950/60 border-red-500/45 text-red-200'
+                        : st === 'skipped'
+                          ? 'bg-slate-800/60 border-slate-700 text-slate-400'
+                          : 'bg-[#111C34]/70 border-slate-700/60 text-slate-300';
+                const label =
+                  st === 'done'
+                    ? 'Tersimpan'
+                    : st === 'running'
+                      ? 'Membuat...'
+                      : st === 'error'
+                        ? 'Gagal'
+                        : st === 'skipped'
+                          ? 'Dilewati'
+                          : 'Menunggu';
+                return (
+                  <div
+                    key={w.id}
+                    title={bulkProgress.errors[w.id] || w.nameId}
+                    className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-1 ${badgeClass}`}
+                  >
+                    <span className="font-mono font-semibold">L{w.order}</span>
+                    <span className="truncate">{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {publishMessage && (
           <p
             className={`text-xs rounded-lg px-3.5 py-2 border ${

@@ -460,6 +460,7 @@ function LiteraShell() {
                   profile={profile}
                   progress={progress}
                   competencies={competencies}
+                  classes={classes}
                   worldQuests={mergedQuests}
                   onStartWorldMission={(wid) => {
                     const orderMatch = /([1-6])$/.exec(wid);
