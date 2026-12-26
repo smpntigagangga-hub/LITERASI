@@ -4,7 +4,7 @@ import {
   getGeminiKey,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from '../_shared';
+} from '../_shared.js';
 
 export default function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method && req.method !== 'GET') {

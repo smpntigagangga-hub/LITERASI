@@ -44,16 +44,33 @@ export async function generateWorldQuestViaAi(params: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const rawText = await res.text();
+    let data: {
       quest?: Omit<StoredWorldQuest, 'updatedAt'>;
       error?: string;
-    };
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      data = {};
+    }
     if (!res.ok || !data.quest) {
-      return { ok: false, error: data.error || 'Gagal membuat tantangan dengan AI.' };
+      if (data.error) {
+        return { ok: false, error: data.error };
+      }
+      const snippet = rawText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+      return {
+        ok: false,
+        error: `Gagal membuat tantangan dengan AI (HTTP ${res.status}${snippet ? `: ${snippet}` : ''}).`,
+      };
     }
     return { ok: true, quest: data.quest };
-  } catch {
-    return { ok: false, error: 'Koneksi ke server AI gagal. Coba beberapa saat lagi.' };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    return {
+      ok: false,
+      error: `Koneksi ke server AI gagal${msg ? ` (${msg.slice(0, 80)})` : ''}. Coba beberapa saat lagi.`,
+    };
   }
 }
 
@@ -67,13 +84,22 @@ export async function requestLiteracyAdviceViaAi(params: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const rawText = await res.text();
+    let data: {
       advice?: string;
       model?: string;
       error?: string;
-    };
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      data = {};
+    }
     if (!res.ok || !data.advice) {
-      return { ok: false, error: data.error || 'Analisis AI belum dapat dimuat saat ini.' };
+      return {
+        ok: false,
+        error: data.error || `Analisis AI belum dapat dimuat saat ini (HTTP ${res.status}).`,
+      };
     }
     return { ok: true, advice: data.advice, model: data.model || 'gemini-3.5-flash-lite' };
   } catch {

@@ -5,7 +5,7 @@ import {
   withTimeout,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from '../_shared';
+} from '../_shared.js';
 
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method !== 'POST') {

@@ -53,10 +53,7 @@ export function getGeminiKey(): string | null {
 export function getGeminiClient(): GoogleGenAI | null {
   const apiKey = getGeminiKey();
   if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'litera-quest-vercel' } },
-  });
+  return new GoogleGenAI({ apiKey });
 }
 
 export function parseJsonBody(req: VercelLikeRequest): Record<string, unknown> {

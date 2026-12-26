@@ -8,7 +8,7 @@ import {
   withTimeout,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from './_shared';
+} from './_shared.js';
 
 async function replyViaGemini(systemPrompt: string, userContent: string): Promise<string | null> {
   const geminiAi = getGeminiClient();

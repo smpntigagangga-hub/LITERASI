@@ -9,7 +9,7 @@ import {
   type RawGeneratedStep,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from '../_shared';
+} from '../_shared.js';
 
 const LEVEL_LENGTH_RULES: Record<
   number,
