@@ -192,8 +192,9 @@ export function computeMissionCompletionUpdate(
   const isFirstClear = !current.completedQuestIds.includes(params.questId);
   const multiplier = Math.min(5, Math.max(0.5, params.xpMultiplier || 1));
 
-  // Akurasi literasi murni berdasarkan kesalahan baca (0–100)
-  const rawScore = 100 - Math.max(0, params.wrongAttempts) * 18;
+  // Akurasi literasi murni berdasarkan kesalahan baca (0–100), proporsional dengan jumlah tahap
+  const penaltyPerWrong = Math.round(54 / Math.max(3, params.totalSteps || 3));
+  const rawScore = 100 - Math.max(0, params.wrongAttempts) * penaltyPerWrong;
   const masteryScore = Math.max(40, Math.min(100, Math.round(rawScore)));
 
   // Reward gamifikasi: replay memberi XP latihan lebih kecil & dibatasi agar aman

@@ -204,3 +204,167 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
   }
   return JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
 }
+
+export type NormalizedStepType =
+  | 'multiple_choice'
+  | 'matching'
+  | 'complex_mc'
+  | 'true_false'
+  | 'short_answer';
+
+export interface RawGeneratedStep {
+  id?: string;
+  stageNumber?: number;
+  type?: string;
+  title?: string;
+  focusCompetency?: string;
+  prompt?: string;
+  relatedDocId?: string;
+  lyraFallbackHint?: string;
+  successFeedback?: string;
+  retryFeedback?: string;
+  choices?: Array<{
+    id?: string;
+    label?: string;
+    text?: string;
+    isCorrect?: boolean;
+    feedback?: string;
+  }>;
+  matchingPairs?: Array<{ id?: string; left?: string; right?: string }>;
+  matchingOptions?: string[];
+  trueFalseStatements?: Array<{
+    id?: string;
+    statement?: string;
+    isTrue?: boolean;
+    explanation?: string;
+  }>;
+  acceptedAnswers?: string[];
+  matchMode?: string;
+  shortAnswerPlaceholder?: string;
+}
+
+export function normalizeGeneratedStep(
+  raw: RawGeneratedStep,
+  forcedType: NormalizedStepType,
+  stageNumber: number,
+  literacyLevel: string
+) {
+  const baseId = `step-${stageNumber}`;
+  const common = {
+    id: String(raw.id || baseId).slice(0, 24),
+    stageNumber,
+    type: forcedType,
+    title: String(raw.title || `Tahap ${stageNumber}`).slice(0, 80),
+    focusCompetency: String(raw.focusCompetency || literacyLevel).slice(0, 80),
+    prompt: String(raw.prompt || '').slice(0, 320),
+    relatedDocId: raw.relatedDocId === 'doc-2' ? 'doc-2' : 'doc-1',
+    lyraFallbackHint: String(
+      raw.lyraFallbackHint || 'Periksa kembali petunjuk utama di dokumen bacaan.'
+    ).slice(0, 280),
+    successFeedback: raw.successFeedback
+      ? String(raw.successFeedback).slice(0, 320)
+      : 'Tepat! Jawabanmu sesuai dengan bukti di dalam bacaan.',
+    retryFeedback: raw.retryFeedback
+      ? String(raw.retryFeedback).slice(0, 320)
+      : 'Belum tepat. Periksa kembali bagian dokumen yang dirujuk.',
+  };
+
+  if (forcedType === 'multiple_choice') {
+    const labels = ['A', 'B', 'C', 'D'];
+    const choices = (raw.choices || []).slice(0, 4).map((c, ci) => ({
+      id: String(c.id || `s${stageNumber}-${ci + 1}`).slice(0, 24),
+      label: labels[ci] || 'A',
+      text: String(c.text || '').slice(0, 260),
+      isCorrect: Boolean(c.isCorrect),
+      feedback: String(c.feedback || '').slice(0, 320),
+    }));
+    // Pastikan tepat 1 opsi benar
+    let seenTrue = false;
+    for (const c of choices) {
+      if (c.isCorrect && !seenTrue) {
+        seenTrue = true;
+      } else if (c.isCorrect) {
+        c.isCorrect = false;
+      }
+    }
+    if (choices.length > 0 && !seenTrue) choices[0].isCorrect = true;
+    return { ...common, choices };
+  }
+
+  if (forcedType === 'complex_mc') {
+    const labels = ['A', 'B', 'C', 'D'];
+    const choices = (raw.choices || []).slice(0, 4).map((c, ci) => ({
+      id: String(c.id || `s${stageNumber}-${ci + 1}`).slice(0, 24),
+      label: labels[ci] || 'A',
+      text: String(c.text || '').slice(0, 260),
+      isCorrect: Boolean(c.isCorrect),
+      feedback: String(c.feedback || '').slice(0, 320),
+    }));
+    // Jamin minimal 2 opsi benar dan minimal 1 pengecoh bila tersedia >= 3 opsi
+    const correctCount = choices.filter((c) => c.isCorrect).length;
+    if (correctCount < 2 && choices.length >= 2) {
+      const firstFalse = choices.find((c) => !c.isCorrect);
+      if (firstFalse) firstFalse.isCorrect = true;
+      if (choices.filter((c) => c.isCorrect).length < 2 && choices[1]) {
+        choices[1].isCorrect = true;
+      }
+    }
+    if (choices.length >= 3 && choices.every((c) => c.isCorrect)) {
+      choices[choices.length - 1].isCorrect = false;
+    }
+    return { ...common, choices };
+  }
+
+  if (forcedType === 'matching') {
+    const pairs = (raw.matchingPairs || [])
+      .map((p, pi) => ({
+        id: String(p.id || `m${stageNumber}-${pi + 1}`).slice(0, 24),
+        left: String(p.left || '').trim().slice(0, 140),
+        right: String(p.right || '').trim().slice(0, 160),
+      }))
+      .filter((p) => p.left && p.right)
+      .slice(0, 4);
+    const extraOptions = (raw.matchingOptions || [])
+      .map((o) => String(o || '').trim().slice(0, 160))
+      .filter(Boolean);
+    const matchingOptions = Array.from(
+      new Set([...extraOptions, ...pairs.map((p) => p.right)])
+    ).slice(0, 6);
+    return { ...common, matchingPairs: pairs, matchingOptions };
+  }
+
+  if (forcedType === 'true_false') {
+    const statements = (raw.trueFalseStatements || [])
+      .map((t, ti) => ({
+        id: String(t.id || `tf${stageNumber}-${ti + 1}`).slice(0, 24),
+        statement: String(t.statement || '').trim().slice(0, 260),
+        isTrue: Boolean(t.isTrue),
+        explanation: String(t.explanation || '').trim().slice(0, 260),
+      }))
+      .filter((t) => t.statement)
+      .slice(0, 4);
+    return { ...common, trueFalseStatements: statements };
+  }
+
+  // short_answer
+  const acceptedAnswers = Array.from(
+    new Set(
+      (raw.acceptedAnswers || [])
+        .map((a) => String(a || '').trim().slice(0, 120))
+        .filter(Boolean)
+    )
+  ).slice(0, 6);
+  const mode =
+    raw.matchMode === 'exact' || raw.matchMode === 'contains_all' || raw.matchMode === 'contains_any'
+      ? raw.matchMode
+      : 'contains_any';
+  return {
+    ...common,
+    acceptedAnswers,
+    matchMode: mode,
+    shortAnswerPlaceholder: String(
+      raw.shortAnswerPlaceholder || 'Ketik jawaban singkat sesuai teks...'
+    ).slice(0, 80),
+  };
+}
+

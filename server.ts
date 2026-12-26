@@ -9,6 +9,7 @@ import express, { type Request, type Response } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import { normalizeGeneratedStep, type RawGeneratedStep } from './api/_shared';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -406,20 +407,18 @@ app.post('/api/ai/generate-quest', async (req: Request, res: Response) => {
     const doc1Summary = doc1.paragraphs.map((p) => `${p.heading}: ${p.text}`).join('\n').slice(0, 2600);
     const doc2Summary = doc2.paragraphs.map((p) => `${p.heading}: ${p.text}`).join('\n').slice(0, 2600);
 
-    // 2. Buat 3 tantangan literasi kompak berbasis doc-1 & doc-2
-    const stepsPrompt = [
-      `Berdasarkan DUA dokumen bacaan berikut, susun TEPAT 3 tantangan petualangan literasi pilihan ganda (A, B, C) untuk siswa SMP.`,
+    // 2. Buat 5 model tantangan dalam DUA panggilan JSON paralel agar cepat & anti-timeout
+    const batchAPrompt = [
+      `Berdasarkan DUA dokumen bacaan berikut, susun metadata misi + TEPAT 3 tantangan literasi SMP dengan model berbeda:`,
+      `1. type="multiple_choice" (merujuk doc-1): WAJIB 4 opsi label "A","B","C","D", TEPAT 1 isCorrect=true.`,
+      `2. type="matching" (merujuk doc-1 atau doc-2): 3 pasangan unik matchingPairs [{id,left,right}] + matchingOptions berisi semua right ditambah 1 pengecoh.`,
+      `3. type="complex_mc" (merujuk doc-2): WAJIB 4 opsi label "A","B","C","D", DENGAN 2 ATAU 3 isCorrect=true (lebih dari satu jawaban benar!).`,
       `Dunia: ${worldNameEn} (${worldNameId}) — Level ${levelNumber} (${literacyLevel}).`,
       textTypeName ? `Jenis Teks: ${textTypeName}.` : '',
       `Fokus Kompetensi: ${literacyFocus}`,
-      `Ketentuan WAJIB:`,
-      `- Kembalikan HANYA JSON valid (tanpa teks tambahan di luar JSON).`,
-      `- Tantangan 1 merujuk doc-1, Tantangan 2 merujuk doc-2, Tantangan 3 WAJIB menggabungkan bukti dari doc-1 DAN doc-2.`,
-      `- Setiap tantangan punya tepat 3 pilihan (label "A", "B", "C") dengan tepat 1 isCorrect=true.`,
-      `- Jangan gunakan kata "soal", "ujian", atau "jawaban benar". Gunakan gaya petualangan ramah.`,
-      `- lyraFallbackHint berupa 1 pertanyaan pemantik Socratic (tanpa membocorkan jawaban).`,
+      `Aturan: kembalikan HANYA JSON valid. Gaya petualangan ramah (hindari kata "ujian"). lyraFallbackHint = 1 pertanyaan pemantik tanpa membocorkan jawaban.`,
       `Format JSON:`,
-      `{"title":"...","mechanic":"...","openingNarration":"...","closingNarration":"...","steps":[{"id":"step-1","stageNumber":1,"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-1","lyraFallbackHint":"...","choices":[{"id":"s1-1","label":"A","text":"...","isCorrect":false,"feedback":"..."},{"id":"s1-2","label":"B","text":"...","isCorrect":true,"feedback":"..."},{"id":"s1-3","label":"C","text":"...","isCorrect":false,"feedback":"..."}]}]}`,
+      `{"title":"...","mechanic":"Reading Arena · 5 Model Tantangan","openingNarration":"...","closingNarration":"...","multipleChoice":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-1","lyraFallbackHint":"...","choices":[{"id":"s1-a","label":"A","text":"...","isCorrect":false,"feedback":"..."},{"id":"s1-b","label":"B","text":"...","isCorrect":true,"feedback":"..."},{"id":"s1-c","label":"C","text":"...","isCorrect":false,"feedback":"..."},{"id":"s1-d","label":"D","text":"...","isCorrect":false,"feedback":"..."}]},"matching":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-1","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","matchingPairs":[{"id":"m1","left":"...","right":"..."},{"id":"m2","left":"...","right":"..."},{"id":"m3","left":"...","right":"..."}],"matchingOptions":["...","...","...","..."]},"complexMc":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","choices":[{"id":"s3-a","label":"A","text":"...","isCorrect":true,"feedback":""},{"id":"s3-b","label":"B","text":"...","isCorrect":false,"feedback":""},{"id":"s3-c","label":"C","text":"...","isCorrect":true,"feedback":""},{"id":"s3-d","label":"D","text":"...","isCorrect":false,"feedback":""}]}}`,
       ``,
       `DOKUMEN 1 (${doc1.title}):\n${doc1Summary}`,
       ``,
@@ -428,100 +427,122 @@ app.post('/api/ai/generate-quest', async (req: Request, res: Response) => {
       .filter(Boolean)
       .join('\n');
 
-    const rawSteps = await runWithRetry(
-      async () => {
-        const r = await ai.interactions.create({
-          model: GEMINI_FAST_MODEL,
-          system_instruction:
-            'Kamu adalah perancang tantangan game literasi SMP Indonesia. Kembalikan JSON valid saja sesuai format.',
-          input: stepsPrompt,
-          store: false,
-          generation_config: { thinking_level: 'minimal' },
-        });
-        const text = r.output_text?.trim();
-        if (!text) throw new Error('Tantangan AI kosong.');
-        return text;
-      },
-      22000,
-      2,
-      'Pembuatan Tantangan'
-    );
+    const batchBPrompt = [
+      `Berdasarkan DUA dokumen bacaan berikut, susun TEPAT 2 tantangan literasi SMP:`,
+      `1. type="true_false" (gabungan doc-1 & doc-2): 3 pernyataan unik (campuran true dan false) beserta explanation singkat.`,
+      `2. type="short_answer" (gabungan doc-1 & doc-2): pertanyaan jawaban singkat 1–4 kata/frasa yang PASTI tertulis di teks. acceptedAnswers = 2–3 variasi jawaban/kata kunci yang valid. matchMode = "contains_any" atau "contains_all".`,
+      `Dunia: ${worldNameEn} (${worldNameId}) — Level ${levelNumber} (${literacyLevel}).`,
+      textTypeName ? `Jenis Teks: ${textTypeName}.` : '',
+      `Aturan: kembalikan HANYA JSON valid. Gaya petualangan ramah (hindari kata "ujian"). lyraFallbackHint = 1 pertanyaan pemantik tanpa membocorkan jawaban.`,
+      `Format JSON:`,
+      `{"trueFalse":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","trueFalseStatements":[{"id":"tf1","statement":"...","isTrue":true,"explanation":"..."},{"id":"tf2","statement":"...","isTrue":false,"explanation":"..."},{"id":"tf3","statement":"...","isTrue":true,"explanation":"..."}]},"shortAnswer":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","acceptedAnswers":["...","..."],"matchMode":"contains_any","shortAnswerPlaceholder":"Ketik jawaban singkat..."}}`,
+      ``,
+      `DOKUMEN 1 (${doc1.title}):\n${doc1Summary}`,
+      ``,
+      `DOKUMEN 2 (${doc2.title}):\n${doc2Summary}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
 
-    const parsed = extractJsonObject(rawSteps) as {
+    const [rawBatchA, rawBatchB] = await Promise.all([
+      runWithRetry(
+        async () => {
+          const r = await ai.interactions.create({
+            model: GEMINI_FAST_MODEL,
+            system_instruction:
+              'Kamu adalah perancang tantangan game literasi SMP Indonesia. Kembalikan JSON valid saja sesuai format.',
+            input: batchAPrompt,
+            store: false,
+            generation_config: { thinking_level: 'minimal' },
+          });
+          const text = r.output_text?.trim();
+          if (!text) throw new Error('Paket tantangan A kosong.');
+          return text;
+        },
+        26000,
+        2,
+        'Pembuatan Tantangan PG/Mencocokkan/Kompleks'
+      ),
+      runWithRetry(
+        async () => {
+          const r = await ai.interactions.create({
+            model: GEMINI_FAST_MODEL,
+            system_instruction:
+              'Kamu adalah perancang tantangan game literasi SMP Indonesia. Kembalikan JSON valid saja sesuai format.',
+            input: batchBPrompt,
+            store: false,
+            generation_config: { thinking_level: 'minimal' },
+          });
+          const text = r.output_text?.trim();
+          if (!text) throw new Error('Paket tantangan B kosong.');
+          return text;
+        },
+        26000,
+        2,
+        'Pembuatan Tantangan Benar-Salah/Isian'
+      ),
+    ]);
+
+    const parsedA = extractJsonObject(rawBatchA) as {
       title?: string;
       mechanic?: string;
       openingNarration?: string;
       closingNarration?: string;
-      steps?: Array<{
-        id?: string;
-        stageNumber?: number;
-        title?: string;
-        focusCompetency?: string;
-        prompt?: string;
-        relatedDocId?: string;
-        lyraFallbackHint?: string;
-        choices?: Array<{
-          id?: string;
-          label?: string;
-          text?: string;
-          isCorrect?: boolean;
-          feedback?: string;
-        }>;
-      }>;
+      multipleChoice?: RawGeneratedStep;
+      matching?: RawGeneratedStep;
+      complexMc?: RawGeneratedStep;
+    };
+    const parsedB = extractJsonObject(rawBatchB) as {
+      trueFalse?: RawGeneratedStep;
+      shortAnswer?: RawGeneratedStep;
     };
 
-    const steps = (parsed.steps || []).slice(0, 6).map((s, si) => {
-      const normalizedChoices = (s.choices || []).slice(0, 3).map((c, ci) => ({
-        id: String(c.id || `s${si + 1}-${ci + 1}`).slice(0, 24),
-        label: ['A', 'B', 'C'][ci] || 'A',
-        text: String(c.text || '').slice(0, 260),
-        isCorrect: Boolean(c.isCorrect),
-        feedback: String(c.feedback || '').slice(0, 320),
-      }));
-      // Jamin tepat 1 pilihan benar
-      if (normalizedChoices.length > 0 && !normalizedChoices.some((c) => c.isCorrect)) {
-        normalizedChoices[0].isCorrect = true;
-      }
-      return {
-        id: String(s.id || `step-${si + 1}`).slice(0, 24),
-        stageNumber: si + 1,
-        title: String(s.title || `Tahap ${si + 1}`).slice(0, 80),
-        focusCompetency: String(s.focusCompetency || literacyLevel).slice(0, 80),
-        prompt: String(s.prompt || '').slice(0, 320),
-        relatedDocId: s.relatedDocId === 'doc-2' ? 'doc-2' : 'doc-1',
-        lyraFallbackHint: String(
-          s.lyraFallbackHint || 'Periksa kembali petunjuk utama di dokumen bacaan.'
-        ).slice(0, 280),
-        choices: normalizedChoices,
-      };
-    });
+    const steps = [
+      parsedA.multipleChoice
+        ? normalizeGeneratedStep(parsedA.multipleChoice, 'multiple_choice', 1, literacyLevel)
+        : null,
+      parsedA.matching
+        ? normalizeGeneratedStep(parsedA.matching, 'matching', 2, literacyLevel)
+        : null,
+      parsedA.complexMc
+        ? normalizeGeneratedStep(parsedA.complexMc, 'complex_mc', 3, literacyLevel)
+        : null,
+      parsedB.trueFalse
+        ? normalizeGeneratedStep(parsedB.trueFalse, 'true_false', 4, literacyLevel)
+        : null,
+      parsedB.shortAnswer
+        ? normalizeGeneratedStep(parsedB.shortAnswer, 'short_answer', 5, literacyLevel)
+        : null,
+    ].filter((s): s is NonNullable<typeof s> => Boolean(s && s.prompt));
 
-    if (steps.length === 0) {
+    if (steps.length < 3) {
       res.status(502).json({
         code: 'INVALID_STRUCTURE',
-        error: 'Struktur tantangan dari AI belum lengkap. Silakan coba generate ulang.',
+        error: 'Struktur 5 model tantangan dari AI belum lengkap. Silakan coba generate ulang.',
       });
       return;
     }
+
+    const renumberedSteps = steps.map((s, idx) => ({ ...s, stageNumber: idx + 1 }));
 
     res.json({
       quest: {
         id: `quest-${worldId}-ai`,
         worldId,
-        title: String(parsed.title || `Misi ${worldNameId}`).slice(0, 120),
+        title: String(parsedA.title || `Misi ${worldNameId}`).slice(0, 120),
         subtitle: `${textTypeName ? `${textTypeName} · ` : ''}Level ${levelNumber} · ${worldNameId}`.slice(0, 160),
         crystalName,
-        mechanic: String(parsed.mechanic || 'Hidden Evidence · Reading Arena').slice(0, 100),
+        mechanic: String(parsedA.mechanic || 'Reading Arena · 5 Model Tantangan').slice(0, 100),
         competencyId,
         xpReward: Math.min(300, 120 + levelNumber * 25),
         coinReward: Math.min(180, 45 + levelNumber * 15),
-        openingNarration: String(parsed.openingNarration || introStory).slice(0, 1000),
+        openingNarration: String(parsedA.openingNarration || introStory).slice(0, 1000),
         closingNarration: String(
-          parsed.closingNarration ||
+          parsedA.closingNarration ||
             `Kamu berhasil menuntaskan tantangan di ${worldNameId} dan menyalakan ${crystalName}!`
         ).slice(0, 1000),
         documents: [doc1, doc2],
-        steps,
+        steps: renumberedSteps,
         generatedBy: GEMINI_FAST_MODEL,
       },
     });

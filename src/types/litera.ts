@@ -64,6 +64,54 @@ export interface WorldConfig {
   updatedAt?: unknown;
 }
 
+export type QuestionType =
+  | 'multiple_choice'
+  | 'matching'
+  | 'complex_mc'
+  | 'true_false'
+  | 'short_answer';
+
+export interface MatchingPair {
+  id: string;
+  left: string;
+  right: string;
+}
+
+export interface TrueFalseStatement {
+  id: string;
+  statement: string;
+  isTrue: boolean;
+  explanation?: string;
+}
+
+export interface QuestChoiceItem {
+  id: string;
+  label: string;
+  text: string;
+  isCorrect: boolean;
+  feedback: string;
+}
+
+export interface StoredWorldQuestStep {
+  id: string;
+  stageNumber: number;
+  title: string;
+  focusCompetency: string;
+  prompt: string;
+  relatedDocId: string;
+  lyraFallbackHint: string;
+  type?: QuestionType;
+  choices?: QuestChoiceItem[];
+  matchingPairs?: MatchingPair[];
+  matchingOptions?: string[];
+  trueFalseStatements?: TrueFalseStatement[];
+  acceptedAnswers?: string[];
+  matchMode?: 'exact' | 'contains_all' | 'contains_any';
+  shortAnswerPlaceholder?: string;
+  successFeedback?: string;
+  retryFeedback?: string;
+}
+
 export interface StoredWorldQuest {
   worldId: string;
   id: string;
@@ -83,22 +131,7 @@ export interface StoredWorldQuest {
     subtitle: string;
     paragraphs: { id: string; heading: string; text: string }[];
   }[];
-  steps: {
-    id: string;
-    stageNumber: number;
-    title: string;
-    focusCompetency: string;
-    prompt: string;
-    relatedDocId: string;
-    lyraFallbackHint: string;
-    choices: {
-      id: string;
-      label: string;
-      text: string;
-      isCorrect: boolean;
-      feedback: string;
-    }[];
-  }[];
+  steps: StoredWorldQuestStep[];
   generatedBy: string;
   updatedAt?: unknown;
 }

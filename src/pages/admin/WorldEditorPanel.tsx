@@ -38,6 +38,7 @@ import {
   estimateDataUrlSizeKb,
   isDataUrlImage,
 } from '../../lib/imageUpload';
+import { getQuestionTypeMeta, getStepType } from '../../lib/questionEval';
 import type { GameSettings, StoredWorldQuest, WorldConfig } from '../../types/litera';
 
 interface WorldEditorPanelProps {
@@ -685,8 +686,8 @@ export function WorldEditorPanel({
                     Generator Tantangan Otomatis AI (Gemini)
                   </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Membuat 2 dokumen bacaan + 3 tantangan interaktif otomatis sesuai cerita & level
-                    literasi di atas.
+                    Membuat 2 dokumen bacaan + 5 model tantangan otomatis (PG 4 opsi, Mencocokkan, PG
+                    Kompleks, Benar–Salah, dan Jawaban Diketik).
                   </p>
                 </div>
                 <button
@@ -734,15 +735,23 @@ export function WorldEditorPanel({
                     <p className="text-slate-400 font-medium">
                       {draftQuest.steps.length} Tantangan Interaktif:
                     </p>
-                    {draftQuest.steps.map((s) => (
-                      <div
-                        key={s.id}
-                        className="rounded-lg bg-[#111C34]/60 border border-slate-800 px-3 py-2 text-slate-200"
-                      >
-                        <span className="font-mono text-cyan-300 mr-2">Tahap {s.stageNumber}.</span>
-                        {s.prompt}
-                      </div>
-                    ))}
+                    {draftQuest.steps.map((s) => {
+                      const qMeta = getQuestionTypeMeta(getStepType(s));
+                      return (
+                        <div
+                          key={s.id}
+                          className="rounded-lg bg-[#111C34]/60 border border-slate-800 px-3 py-2 text-slate-200 flex flex-wrap items-start gap-2"
+                        >
+                          <span className="font-mono text-cyan-300 shrink-0">
+                            Tahap {s.stageNumber}.
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-violet-500/20 border border-violet-400/35 text-[10px] font-semibold text-violet-200 shrink-0">
+                            {qMeta.shortLabel}
+                          </span>
+                          <span className="flex-1 min-w-[160px]">{s.prompt}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

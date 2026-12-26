@@ -1,29 +1,51 @@
 /**
- * Reading Arena & Misi Interaktif Pertama — "Misteri Prasasti Hutan" (Dunia 1).
- * Menghubungkan teks bacaan, tantangan bertahap, petunjuk LYRA jujur,
- * dan penyimpanan progres XP/Coins/Kristal/Kompetensi ke Firestore.
+ * Reading Arena & Misi Interaktif LITERA QUEST.
+ * Mendukung 5 model tantangan AKM literasi di setiap tahap:
+ * 1. Pilihan Ganda (4 opsi)
+ * 2. Mencocokkan
+ * 3. Pilihan Ganda Kompleks (jawaban lebih dari 1)
+ * 4. Benar – Salah
+ * 5. Jawaban Diketik (isian singkat)
  */
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
+  CheckSquare,
   Coins,
   Compass,
+  Keyboard,
+  Link2,
   Loader2,
   RotateCcw,
   Sparkles,
+  Square,
+  ToggleLeft,
+  XCircle,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { CrystalSocket } from '../../components/LiteraEmblem';
-import { countWordsInDocuments } from '../../data/textTypeCatalog';
 import { WORLD1_MISSION_1, type PlayableQuest } from '../../data/questWorld1';
+import { countWordsInDocuments } from '../../data/textTypeCatalog';
 import { LQ_ASSETS } from '../../data/worldCatalog';
 import { saveMissionCompletion } from '../../firebase/services';
 import { computeMissionCompletionUpdate, type MissionCompletionResult } from '../../lib/literaLogic';
 import { askLyraBackend } from '../../lib/lyraClient';
-import type { GameSettings, LyraStatus, StudentProgress } from '../../types/litera';
+import {
+  evaluateComplexMc,
+  evaluateMatching,
+  evaluateMultipleChoice,
+  evaluateShortAnswer,
+  evaluateTrueFalse,
+  getMatchingRightOptions,
+  getQuestionTypeMeta,
+  getStepType,
+  normalizeAnswerText,
+} from '../../lib/questionEval';
+import type { GameSettings, LyraStatus, QuestionType, StudentProgress } from '../../types/litera';
 
 interface MissionArenaViewProps {
   uid: string;
@@ -36,6 +58,21 @@ interface MissionArenaViewProps {
   onBack: () => void;
   onGoToWorlds: () => void;
   onProgressUpdated: () => Promise<void>;
+}
+
+function getTypeIcon(type: QuestionType) {
+  switch (type) {
+    case 'matching':
+      return Link2;
+    case 'complex_mc':
+      return CheckSquare;
+    case 'true_false':
+      return ToggleLeft;
+    case 'short_answer':
+      return Keyboard;
+    default:
+      return CheckCircle2;
+  }
 }
 
 export function MissionArenaView({
@@ -55,13 +92,21 @@ export function MissionArenaView({
   const [phase, setPhase] = useState<'intro' | 'play' | 'complete'>('intro');
   const [stepIndex, setStepIndex] = useState(0);
   const [activeDocId, setActiveDocId] = useState(quest.documents[0]?.id || 'doc-1');
+
+  // State untuk 5 model jawaban
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
+  const [selectedComplexIds, setSelectedComplexIds] = useState<string[]>([]);
+  const [matchingSelections, setMatchingSelections] = useState<Record<string, string>>({});
+  const [trueFalseSelections, setTrueFalseSelections] = useState<Record<string, boolean | undefined>>({});
+  const [typedAnswer, setTypedAnswer] = useState('');
+  const [checkedAttempt, setCheckedAttempt] = useState(false);
+
   const [feedback, setFeedback] = useState<{ correct: boolean; text: string } | null>(null);
   const [wrongAttempts, setWrongAttempts] = useState(0);
   const [stepCleared, setStepCleared] = useState(false);
 
   const [lyraHintText, setLyraHintText] = useState<string | null>(null);
-  const [lyraHintSource, setLyraHintSource] = useState<'deepseek' | 'fallback' | null>(null);
+  const [lyraHintProvider, setLyraHintProvider] = useState<string | null>(null);
   const [askingLyra, setAskingLyra] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -69,35 +114,103 @@ export function MissionArenaView({
   const [result, setResult] = useState<MissionCompletionResult | null>(null);
 
   const currentStep = quest.steps[stepIndex];
+  const currentType = getStepType(currentStep);
+  const currentTypeMeta = getQuestionTypeMeta(currentType);
+  const TypeIcon = getTypeIcon(currentType);
   const activeDoc =
     quest.documents.find((d) => d.id === activeDocId) || quest.documents[0];
   const alreadyCompleted = progress.completedQuestIds.includes(quest.id);
 
+  function clearStepInputs() {
+    setSelectedChoiceId(null);
+    setSelectedComplexIds([]);
+    setMatchingSelections({});
+    setTrueFalseSelections({});
+    setTypedAnswer('');
+    setCheckedAttempt(false);
+    setFeedback(null);
+    setStepCleared(false);
+    setLyraHintText(null);
+    setLyraHintProvider(null);
+  }
+
   function resetMission() {
     setStepIndex(0);
     setActiveDocId(quest.documents[0].id);
-    setSelectedChoiceId(null);
-    setFeedback(null);
+    clearStepInputs();
     setWrongAttempts(0);
-    setStepCleared(false);
-    setLyraHintText(null);
-    setLyraHintSource(null);
     setSaveError(null);
     setResult(null);
     setPhase('play');
   }
 
-  function handleSelectChoice(choiceId: string) {
+  function handleSelectSingleChoice(choiceId: string) {
     if (stepCleared) return;
-    const choice = currentStep.choices.find((c) => c.id === choiceId);
-    if (!choice) return;
-
+    const evalRes = evaluateMultipleChoice(currentStep, choiceId);
     setSelectedChoiceId(choiceId);
-    setFeedback({ correct: choice.isCorrect, text: choice.feedback });
+    setCheckedAttempt(true);
+    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
 
-    if (choice.isCorrect) {
+    if (evalRes.correct) {
       setStepCleared(true);
-    } else {
+    } else if (!evalRes.incomplete) {
+      setWrongAttempts((prev) => prev + 1);
+    }
+  }
+
+  function toggleComplexChoice(choiceId: string) {
+    if (stepCleared) return;
+    setCheckedAttempt(false);
+    setSelectedComplexIds((prev) =>
+      prev.includes(choiceId) ? prev.filter((id) => id !== choiceId) : [...prev, choiceId]
+    );
+  }
+
+  function handleCheckComplexMc() {
+    if (stepCleared) return;
+    const evalRes = evaluateComplexMc(currentStep, selectedComplexIds);
+    setCheckedAttempt(true);
+    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
+    if (evalRes.correct) {
+      setStepCleared(true);
+    } else if (!evalRes.incomplete) {
+      setWrongAttempts((prev) => prev + 1);
+    }
+  }
+
+  function handleCheckMatching() {
+    if (stepCleared) return;
+    const evalRes = evaluateMatching(currentStep, matchingSelections);
+    setCheckedAttempt(true);
+    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
+    if (evalRes.correct) {
+      setStepCleared(true);
+    } else if (!evalRes.incomplete) {
+      setWrongAttempts((prev) => prev + 1);
+    }
+  }
+
+  function handleCheckTrueFalse() {
+    if (stepCleared) return;
+    const evalRes = evaluateTrueFalse(currentStep, trueFalseSelections);
+    setCheckedAttempt(true);
+    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
+    if (evalRes.correct) {
+      setStepCleared(true);
+    } else if (!evalRes.incomplete) {
+      setWrongAttempts((prev) => prev + 1);
+    }
+  }
+
+  function handleCheckShortAnswer(e?: FormEvent) {
+    if (e) e.preventDefault();
+    if (stepCleared) return;
+    const evalRes = evaluateShortAnswer(currentStep, typedAnswer);
+    setCheckedAttempt(true);
+    setFeedback({ correct: evalRes.correct, text: evalRes.feedback });
+    if (evalRes.correct) {
+      setStepCleared(true);
+    } else if (!evalRes.incomplete) {
       setWrongAttempts((prev) => prev + 1);
     }
   }
@@ -106,14 +219,14 @@ export function MissionArenaView({
     if (askingLyra) return;
     setAskingLyra(true);
     setLyraHintText(null);
-    setLyraHintSource(null);
+    setLyraHintProvider(null);
 
     const contextText = activeDoc.paragraphs
       .map((p) => `${p.heading}: ${p.text}`)
       .join('\n');
 
     const res = await askLyraBackend({
-      message: `Aku sedang mengerjakan tahap "${currentStep.title}": ${currentStep.prompt}`,
+      message: `Aku sedang mengerjakan tantangan (${currentTypeMeta.label}) tahap "${currentStep.title}": ${currentStep.prompt}`,
       hintLevel: Math.min(4, Math.max(1, gameSettings?.defaultHintLevel || 1)),
       worldName: worldLabel || 'The Secret Forest (Hutan Rahasia)',
       readingContext: contextText,
@@ -121,10 +234,10 @@ export function MissionArenaView({
 
     if (res.ok) {
       setLyraHintText(res.data.reply);
-      setLyraHintSource('deepseek');
+      setLyraHintProvider(res.data.provider || 'ai');
     } else {
       setLyraHintText(currentStep.lyraFallbackHint);
-      setLyraHintSource('fallback');
+      setLyraHintProvider('fallback');
     }
     setAskingLyra(false);
   }
@@ -134,15 +247,10 @@ export function MissionArenaView({
       const nextStep = quest.steps[stepIndex + 1];
       setStepIndex(stepIndex + 1);
       setActiveDocId(nextStep.relatedDocId);
-      setSelectedChoiceId(null);
-      setFeedback(null);
-      setStepCleared(false);
-      setLyraHintText(null);
-      setLyraHintSource(null);
+      clearStepInputs();
       return;
     }
 
-    // Selesaikan misi & simpan progres ke Firestore
     setSaving(true);
     setSaveError(null);
     const computed = computeMissionCompletionUpdate(progress, {
@@ -184,6 +292,10 @@ export function MissionArenaView({
 
   // --- LAYAR PEMBUKA ---
   if (phase === 'intro') {
+    const modelLabels = Array.from(
+      new Set(quest.steps.map((s) => getQuestionTypeMeta(getStepType(s)).shortLabel))
+    );
+
     return (
       <div className="space-y-6 animate-lq-fade max-w-4xl mx-auto">
         <button
@@ -237,8 +349,10 @@ export function MissionArenaView({
                 <p className="font-semibold text-slate-100">{quest.mechanic}</p>
               </div>
               <div className="rounded-xl bg-[#0B1221]/75 border border-slate-700/50 p-3.5 space-y-1">
-                <p className="text-slate-400">Dokumen Bukti</p>
-                <p className="font-semibold text-slate-100">2 Catatan · 3 Tantangan</p>
+                <p className="text-slate-400">Dokumen & Tantangan</p>
+                <p className="font-semibold text-slate-100">
+                  {quest.documents.length} Dokumen · {quest.steps.length} Tantangan
+                </p>
               </div>
               <div className="rounded-xl bg-[#0B1221]/75 border border-slate-700/50 p-3.5 space-y-1">
                 <p className="text-slate-400">Hadiah Misi</p>
@@ -248,11 +362,27 @@ export function MissionArenaView({
               </div>
             </div>
 
+            <div className="space-y-2">
+              <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+                Model Tantangan di Misi Ini
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {modelLabels.map((lbl) => (
+                  <span
+                    key={lbl}
+                    className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-600/15 border border-cyan-400/30 text-[11px] font-medium text-cyan-200"
+                  >
+                    {lbl}
+                  </span>
+                ))}
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-700/40">
               <p className="text-xs text-slate-400">
                 {alreadyCompleted
                   ? 'Misi ini sudah pernah diselesaikan. Kamu tetap bisa memainkannya kembali.'
-                  : 'Semua jawaban berasal dari isi Prasasti Batu & Catatan Ekspedisi.'}
+                  : 'Semua jawaban berasal dari bukti di dalam dokumen bacaan.'}
               </p>
               <button
                 type="button"
@@ -260,7 +390,7 @@ export function MissionArenaView({
                 data-testid="start-mission-confirm"
                 className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
               >
-                {alreadyCompleted ? 'Mainkan Ulang Misi' : 'Masuk ke Hutan Rahasia'}
+                {alreadyCompleted ? 'Mainkan Ulang Misi' : 'Mulai Misi Sekarang'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -281,7 +411,7 @@ export function MissionArenaView({
 
           <div className="space-y-2">
             <p className="text-xs font-medium tracking-[0.16em] uppercase text-cyan-300">
-              {result.isFirstClear ? 'Kristal Informasi Ditemukan' : 'Latihan Ulang Selesai'}
+              {result.isFirstClear ? `${quest.crystalName} Ditemukan` : 'Latihan Ulang Selesai'}
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-50">
               {quest.title} Tuntas!
@@ -291,7 +421,6 @@ export function MissionArenaView({
             </p>
           </div>
 
-          {/* Hadiah Gamifikasi vs Kompetensi Literasi (Terpisah) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
             <div className="rounded-xl bg-[#0B1221]/80 border border-slate-700/50 p-4">
               <div className="flex items-center gap-1.5 text-xs text-slate-400">
@@ -316,7 +445,7 @@ export function MissionArenaView({
             <div className="rounded-xl bg-[#0B1221]/80 border border-cyan-500/35 p-4">
               <div className="flex items-center gap-1.5 text-xs text-cyan-300">
                 <BookOpen className="w-3.5 h-3.5" />
-                Kompetensi Info
+                Skor Literasi
               </div>
               <p className="font-mono text-xl font-bold text-emerald-300 mt-1">
                 {result.masteryScore}%
@@ -373,7 +502,9 @@ export function MissionArenaView({
     );
   }
 
-  // --- READING ARENA & TANTANGAN ---
+  const matchingRightOptions = currentType === 'matching' ? getMatchingRightOptions(currentStep) : [];
+
+  // --- READING ARENA & 5 MODEL TANTANGAN ---
   return (
     <div className="space-y-5 animate-lq-fade">
       {/* Header Progress Misi */}
@@ -396,12 +527,13 @@ export function MissionArenaView({
         </div>
 
         <div className="flex items-center gap-2.5 text-xs text-slate-300">
-          <span>{currentStep.focusCompetency}</span>
+          <span className="hidden sm:inline">{currentStep.focusCompetency}</span>
           <div className="flex items-center gap-1">
             {quest.steps.map((s, idx) => (
               <span
                 key={s.id}
-                className={`h-2 w-6 rounded-full transition-colors ${
+                title={`Tahap ${s.stageNumber}: ${getQuestionTypeMeta(getStepType(s)).shortLabel}`}
+                className={`h-2 w-5 rounded-full transition-colors ${
                   idx < stepIndex
                     ? 'bg-emerald-400'
                     : idx === stepIndex
@@ -467,45 +599,303 @@ export function MissionArenaView({
           </div>
         </section>
 
-        {/* Kanan: Tantangan & Petunjuk LYRA */}
+        {/* Kanan: Tantangan Multi-Model & Petunjuk LYRA */}
         <section className="lg:col-span-6 lq-panel p-5 sm:p-6 space-y-5">
-          <div className="space-y-2">
-            <p className="text-xs font-mono text-amber-300">Tantangan {currentStep.stageNumber}</p>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-mono text-amber-300">
+                Tantangan {currentStep.stageNumber}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-[11px] font-semibold text-cyan-200">
+                <TypeIcon className="w-3.5 h-3.5" />
+                {currentTypeMeta.label}
+              </span>
+            </div>
             <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-50 leading-snug">
               {currentStep.prompt}
             </h2>
+            <p className="text-xs text-slate-400">{currentTypeMeta.instruction}</p>
           </div>
 
-          <div className="space-y-2.5">
-            {currentStep.choices.map((choice) => {
-              const selected = selectedChoiceId === choice.id;
-              const isCorrectChoice = selected && choice.isCorrect;
-              const isWrongChoice = selected && !choice.isCorrect;
-              return (
+          {/* 1. PILIHAN GANDA (4 OPSI) */}
+          {currentType === 'multiple_choice' && (
+            <div className="space-y-2.5">
+              {(currentStep.choices || []).map((choice) => {
+                const selected = selectedChoiceId === choice.id;
+                const isCorrectChoice = selected && choice.isCorrect;
+                const isWrongChoice = selected && !choice.isCorrect;
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={stepCleared}
+                    onClick={() => handleSelectSingleChoice(choice.id)}
+                    className={`w-full text-left rounded-xl p-4 border transition-all flex items-start gap-3 cursor-pointer disabled:cursor-default ${
+                      isCorrectChoice
+                        ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-50'
+                        : isWrongChoice
+                          ? 'bg-amber-950/55 border-amber-400/50 text-amber-50'
+                          : 'bg-[#0B1221]/70 border-slate-700/60 hover:border-cyan-400/50 text-slate-200'
+                    }`}
+                  >
+                    <span className="w-7 h-7 rounded-lg bg-slate-800/90 border border-slate-600/60 font-mono text-xs font-semibold flex items-center justify-center shrink-0">
+                      {choice.label}
+                    </span>
+                    <span className="text-sm leading-relaxed">{choice.text}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 2. MENCOCOKKAN */}
+          {currentType === 'matching' && (
+            <div className="space-y-3">
+              {(currentStep.matchingPairs || []).map((pair, idx) => {
+                const chosen = matchingSelections[pair.id] || '';
+                const isPairRight =
+                  checkedAttempt &&
+                  Boolean(chosen) &&
+                  normalizeAnswerText(chosen) === normalizeAnswerText(pair.right);
+                const isPairWrong = checkedAttempt && Boolean(chosen) && !isPairRight;
+
+                return (
+                  <div
+                    key={pair.id}
+                    className={`rounded-xl p-3.5 border transition-colors space-y-2 ${
+                      isPairRight
+                        ? 'bg-emerald-950/45 border-emerald-400/50'
+                        : isPairWrong
+                          ? 'bg-amber-950/45 border-amber-400/45'
+                          : 'bg-[#0B1221]/70 border-slate-700/60'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-medium text-slate-100">
+                        <span className="font-mono text-xs text-cyan-300 mr-2">{idx + 1}.</span>
+                        {pair.left}
+                      </p>
+                      {isPairRight && (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                      )}
+                      {isPairWrong && (
+                        <XCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                      )}
+                    </div>
+                    <select
+                      aria-label={`Pasangan untuk ${pair.left}`}
+                      disabled={stepCleared}
+                      value={chosen}
+                      onChange={(e) => {
+                        setCheckedAttempt(false);
+                        setMatchingSelections((prev) => ({ ...prev, [pair.id]: e.target.value }));
+                      }}
+                      className="w-full h-10 px-3 rounded-lg bg-[#091122] border border-slate-600/80 text-xs sm:text-sm text-slate-100 disabled:opacity-75 focus:outline-none focus:border-cyan-400"
+                    >
+                      <option value="">— Pilih keterangan yang cocok —</option>
+                      {matchingRightOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })}
+
+              {!stepCleared && (
                 <button
-                  key={choice.id}
                   type="button"
-                  disabled={stepCleared}
-                  onClick={() => handleSelectChoice(choice.id)}
-                  className={`w-full text-left rounded-xl p-4 border transition-all flex items-start gap-3 cursor-pointer disabled:cursor-default ${
-                    isCorrectChoice
-                      ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-50'
-                      : isWrongChoice
-                        ? 'bg-amber-950/55 border-amber-400/50 text-amber-50'
-                        : 'bg-[#0B1221]/70 border-slate-700/60 hover:border-cyan-400/50 text-slate-200'
-                  }`}
+                  onClick={handleCheckMatching}
+                  className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
                 >
-                  <span className="w-7 h-7 rounded-lg bg-slate-800/90 border border-slate-600/60 font-mono text-xs font-semibold flex items-center justify-center shrink-0">
-                    {choice.label}
-                  </span>
-                  <span className="text-sm leading-relaxed">{choice.text}</span>
+                  <Check className="w-4 h-4" />
+                  Periksa Pasangan
                 </button>
-              );
-            })}
-          </div>
+              )}
+            </div>
+          )}
+
+          {/* 3. PILIHAN GANDA KOMPLEKS (>1 JAWABAN BENAR) */}
+          {currentType === 'complex_mc' && (
+            <div className="space-y-3">
+              <div className="space-y-2.5">
+                {(currentStep.choices || []).map((choice) => {
+                  const checked = selectedComplexIds.includes(choice.id);
+                  const showRight = stepCleared && choice.isCorrect;
+                  const showWrongPick = checkedAttempt && !stepCleared && checked && !choice.isCorrect;
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      disabled={stepCleared}
+                      onClick={() => toggleComplexChoice(choice.id)}
+                      aria-pressed={checked}
+                      className={`w-full text-left rounded-xl p-4 border transition-all flex items-start gap-3 cursor-pointer disabled:cursor-default ${
+                        showRight
+                          ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-50'
+                          : showWrongPick
+                            ? 'bg-amber-950/50 border-amber-400/50 text-amber-50'
+                            : checked
+                              ? 'bg-blue-600/20 border-cyan-400/60 text-slate-50'
+                              : 'bg-[#0B1221]/70 border-slate-700/60 hover:border-cyan-400/40 text-slate-200'
+                      }`}
+                    >
+                      <span className="shrink-0 mt-0.5 text-cyan-300">
+                        {checked ? (
+                          <CheckSquare className="w-5 h-5" />
+                        ) : (
+                          <Square className="w-5 h-5 text-slate-500" />
+                        )}
+                      </span>
+                      <span className="text-sm leading-relaxed">
+                        <strong className="font-mono text-xs text-slate-400 mr-2">
+                          {choice.label}.
+                        </strong>
+                        {choice.text}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!stepCleared && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-400">
+                    {selectedComplexIds.length} opsi dipilih
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCheckComplexMc}
+                    className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    Periksa Pilihan
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4. BENAR – SALAH */}
+          {currentType === 'true_false' && (
+            <div className="space-y-3">
+              {(currentStep.trueFalseStatements || []).map((item, idx) => {
+                const picked = trueFalseSelections[item.id];
+                const isRowRight = checkedAttempt && typeof picked === 'boolean' && picked === item.isTrue;
+                const isRowWrong = checkedAttempt && typeof picked === 'boolean' && picked !== item.isTrue;
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-xl p-4 border space-y-3 transition-colors ${
+                      isRowRight
+                        ? 'bg-emerald-950/45 border-emerald-400/50'
+                        : isRowWrong
+                          ? 'bg-amber-950/45 border-amber-400/45'
+                          : 'bg-[#0B1221]/70 border-slate-700/60'
+                    }`}
+                  >
+                    <p className="text-sm text-slate-100 leading-relaxed">
+                      <span className="font-mono text-xs text-cyan-300 mr-2">{idx + 1}.</span>
+                      {item.statement}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={stepCleared}
+                        onClick={() => {
+                          setCheckedAttempt(false);
+                          setTrueFalseSelections((prev) => ({ ...prev, [item.id]: true }));
+                        }}
+                        className={`flex-1 h-9 rounded-lg text-xs font-semibold border transition-colors cursor-pointer disabled:cursor-default ${
+                          picked === true
+                            ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100'
+                            : 'bg-[#091122] border-slate-700 text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        Benar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={stepCleared}
+                        onClick={() => {
+                          setCheckedAttempt(false);
+                          setTrueFalseSelections((prev) => ({ ...prev, [item.id]: false }));
+                        }}
+                        className={`flex-1 h-9 rounded-lg text-xs font-semibold border transition-colors cursor-pointer disabled:cursor-default ${
+                          picked === false
+                            ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100'
+                            : 'bg-[#091122] border-slate-700 text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        Salah
+                      </button>
+                    </div>
+                    {stepCleared && item.explanation && (
+                      <p className="text-xs text-emerald-200/90 pt-1">{item.explanation}</p>
+                    )}
+                  </div>
+                );
+              })}
+
+              {!stepCleared && (
+                <button
+                  type="button"
+                  onClick={handleCheckTrueFalse}
+                  className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  Periksa Jawaban
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 5. JAWABAN DIKETIK */}
+          {currentType === 'short_answer' && (
+            <form onSubmit={handleCheckShortAnswer} className="space-y-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`short-answer-${currentStep.id}`}
+                  className="text-xs font-medium text-slate-300"
+                >
+                  Ketik jawabanmu berdasarkan bacaan:
+                </label>
+                <input
+                  id={`short-answer-${currentStep.id}`}
+                  type="text"
+                  disabled={stepCleared}
+                  maxLength={200}
+                  value={typedAnswer}
+                  onChange={(e) => {
+                    setCheckedAttempt(false);
+                    setTypedAnswer(e.target.value);
+                  }}
+                  placeholder={currentStep.shortAnswerPlaceholder || 'Ketik jawaban singkat di sini...'}
+                  className={`w-full h-12 px-4 rounded-xl bg-[#0B1221] border text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none disabled:opacity-80 ${
+                    stepCleared
+                      ? 'border-emerald-400/60 bg-emerald-950/30'
+                      : 'border-slate-600/80 focus:border-cyan-400'
+                  }`}
+                />
+              </div>
+
+              {!stepCleared && (
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                >
+                  <Check className="w-4 h-4" />
+                  Periksa Jawaban
+                </button>
+              )}
+            </form>
+          )}
 
           {feedback && (
             <div
+              role="status"
               className={`rounded-xl p-4 text-sm leading-relaxed border ${
                 feedback.correct
                   ? 'bg-emerald-950/45 border-emerald-400/35 text-emerald-100'
@@ -548,15 +938,17 @@ export function MissionArenaView({
             {lyraHintText && (
               <div className="rounded-xl bg-violet-950/40 border border-violet-400/30 p-3.5 text-xs text-violet-100 space-y-1">
                 <p className="font-semibold text-violet-200">
-                  {lyraHintSource === 'deepseek'
+                  {lyraHintProvider === 'deepseek'
                     ? 'LYRA (DeepSeek AI)'
-                    : 'Petunjuk Bawaan Misi (DeepSeek belum dikonfigurasi)'}
+                    : lyraHintProvider && lyraHintProvider !== 'fallback'
+                      ? `LYRA (${lyraHintProvider})`
+                      : 'Petunjuk Bawaan Misi'}
                 </p>
                 <p className="leading-relaxed">{lyraHintText}</p>
-                {lyraHintSource === 'fallback' && !lyraStatus?.configured && (
+                {lyraHintProvider === 'fallback' && !lyraStatus?.configured && (
                   <p className="text-[11px] text-amber-200/85 pt-1">
-                    Tambahkan DEEPSEEK_API_KEY di environment server untuk mengaktifkan balasan AI
-                    dinamis dari Lyra.
+                    Tambahkan kunci AI di environment server untuk mengaktifkan balasan AI dinamis
+                    dari Lyra.
                   </p>
                 )}
               </div>
