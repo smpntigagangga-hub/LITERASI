@@ -69,7 +69,8 @@ export type QuestionType =
   | 'matching'
   | 'complex_mc'
   | 'true_false'
-  | 'short_answer';
+  | 'short_answer'
+  | 'long_answer';
 
 export interface MatchingPair {
   id: string;
@@ -108,6 +109,10 @@ export interface StoredWorldQuestStep {
   acceptedAnswers?: string[];
   matchMode?: 'exact' | 'contains_all' | 'contains_any';
   shortAnswerPlaceholder?: string;
+  minWords?: number;
+  requiredKeywords?: string[];
+  longAnswerPlaceholder?: string;
+  sampleAnswer?: string;
   successFeedback?: string;
   retryFeedback?: string;
 }

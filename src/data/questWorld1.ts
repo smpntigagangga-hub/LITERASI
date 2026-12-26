@@ -1,11 +1,12 @@
 /**
  * Data misi perdana LITERA QUEST — Dunia 1 (The Secret Forest / Hutan Rahasia).
- * Mekanisme: Reading Arena + Hidden Evidence + 5 Model Tantangan AKM Literasi:
+ * Mekanisme: Reading Arena + Hidden Evidence + 6 Model Tantangan AKM Literasi:
  * 1. Pilihan Ganda (4 opsi)
  * 2. Mencocokkan
  * 3. Pilihan Ganda Kompleks (>1 jawaban benar)
  * 4. Benar / Salah
  * 5. Jawaban Diketik (Isian Singkat)
+ * 6. Jawaban Panjang (Minimal 1 Kalimat Utuh)
  */
 import type {
   MatchingPair,
@@ -53,12 +54,12 @@ export const WORLD1_MISSION_1: PlayableQuest = {
   title: 'Misteri Prasasti Hutan',
   subtitle: 'Misi Perdana · Dunia 1: Hutan Rahasia',
   crystalName: 'Kristal Informasi',
-  mechanic: 'Reading Arena · 5 Model Tantangan',
+  mechanic: 'Reading Arena · 6 Model Tantangan',
   competencyId: 'comp-info',
   xpReward: 150,
   coinReward: 60,
   openingNarration:
-    'Kabut biru menyelimuti gerbang batu Hutan Rahasia. Penjaga hutan meninggalkan dua catatan kuno sebelum menghilang. Bacalah keduanya dengan teliti untuk menuntaskan lima model tantangan dan membuka jalan menuju Kristal Informasi.',
+    'Kabut biru menyelimuti gerbang batu Hutan Rahasia. Penjaga hutan meninggalkan dua catatan kuno sebelum menghilang. Bacalah keduanya dengan teliti untuk menuntaskan enam model tantangan dan membuka jalan menuju Kristal Informasi.',
   closingNarration:
     'Lentera batu menyala serempak membentuk jembatan cahaya! Ketelitianmu membaca prasasti dan catatan ekspedisi berhasil mengungkap ruang Kristal Informasi dan membuka jalur menuju Kota Kata.',
   documents: [
@@ -285,6 +286,28 @@ export const WORLD1_MISSION_1: PlayableQuest = {
         'Urutan atau salah satu kata sandinya belum lengkap. Periksa kalimat terakhir Paragraf 3 pada Prasasti Batu.',
       lyraFallbackHint:
         'Cari tiga kata yang menggambarkan suara alam hutan secara berurutan pada kalimat terakhir Paragraf 3.',
+    },
+    {
+      id: 'step-6',
+      stageNumber: 6,
+      type: 'long_answer',
+      title: 'Refleksi Bukti Hutan Rahasia',
+      focusCompetency: 'Penjelasan Tertulis · Jawaban Panjang',
+      prompt:
+        'Jelaskan dalam minimal 1 kalimat utuh mengapa banyak penjelajah gagal membuka pintu kristal menurut Catatan Hari Ke-5 dan bagaimana cara yang benar agar berhasil!',
+      relatedDocId: 'doc-catatan',
+      minWords: 7,
+      requiredKeywords: ['terburu', 'altar', 'lima', 'detik', 'hening', 'berhenti'],
+      longAnswerPlaceholder:
+        'Tulis minimal 1 kalimat utuh (contoh: Banyak penjelajah gagal karena ... sehingga cara yang benar adalah ...)',
+      sampleAnswer:
+        'Banyak penjelajah gagal karena terlalu terburu-buru, padahal mereka harus berhenti di depan altar batu selama lima detik.',
+      successFeedback:
+        'Penjelasan yang sangat utuh dan berbukti! Kamu berhasil merangkai sebab kegagalan sekaligus langkah tepat dari Catatan Hari Ke-5.',
+      retryFeedback:
+        'Pastikan kalimatmu menjelaskan penyebab kegagalan penjelajah (sikap terburu-buru) atau tindakan berhenti di depan altar batu selama lima detik sesuai Catatan Hari Ke-5.',
+      lyraFallbackHint:
+        'Perhatikan dua kalimat terakhir pada Catatan Hari Ke-5: sikap apa yang membuat penjelajah gagal dan berapa lama mereka harus berhenti?',
     },
   ],
 };

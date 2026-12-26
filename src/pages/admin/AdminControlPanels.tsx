@@ -300,9 +300,11 @@ export function SettingsAdminPanel({
           <div className="rounded-lg bg-amber-950/45 border border-amber-400/30 p-3.5 flex items-start gap-2.5 text-xs text-amber-100">
             <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              Catatan jujur: keamanan berbasis browser memiliki keterbatasan teknis dan dapat memicu
-              false positive pada ponsel siswa (panggilan masuk atau rotasi layar). Gunakan mode{' '}
-              <strong>ujian</strong> hanya bila diperlukan dan tetap izinkan buka kunci guru.
+              <strong>Konsekuensi Otomatis:</strong> Pengguna non-Admin yang mencapai batas
+              pelanggaran (bawaan <strong>3×</strong>) akan otomatis <strong>dinonaktifkan</strong>,
+              dikeluarkan ke halaman login, dan tidak dapat masuk lagi hingga Admin mengaktifkannya
+              kembali di menu <strong>Pengguna & Peran</strong>. (Browser mobile dapat memicu blur
+              saat panggilan masuk; gunakan batas peringatan secara bijak.)
             </p>
           </div>
 

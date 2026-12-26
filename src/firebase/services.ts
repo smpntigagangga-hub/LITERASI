@@ -570,6 +570,32 @@ export async function updateUserRoleAndStatus(
   }
 }
 
+export async function suspendOwnAccountForViolation(
+  uid: string,
+  violations: number,
+  reason: string
+): Promise<void> {
+  const ref = doc(db, 'users', uid);
+  try {
+    await updateDoc(ref, {
+      active: false,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn('Gagal menonaktifkan akun otomatis:', err instanceof Error ? err.message : err);
+  }
+  try {
+    await logSecurityEvent(
+      uid,
+      'ACCOUNT_DEACTIVATED_ANTI_CHEAT',
+      'critical',
+      `Akun otomatis dinonaktifkan karena mencapai ${violations}× pelanggaran mode fokus. (${reason})`
+    );
+  } catch {
+    // Non-blocking audit log
+  }
+}
+
 export async function saveSchoolClass(
   classData: {
     id: string;

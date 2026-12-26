@@ -191,7 +191,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     const doc1Summary = doc1.paragraphs.map((p) => `${p.heading}: ${p.text}`).join('\n').slice(0, 2600);
     const doc2Summary = doc2.paragraphs.map((p) => `${p.heading}: ${p.text}`).join('\n').slice(0, 2600);
 
-    // 2. Buat 5 model tantangan dalam DUA panggilan JSON paralel agar cepat & anti-timeout
+    // 2. Buat 6 model tantangan dalam DUA panggilan JSON paralel agar cepat & anti-timeout
     const batchAPrompt = [
       `Berdasarkan DUA dokumen bacaan berikut, susun metadata misi + TEPAT 3 tantangan literasi SMP dengan model berbeda:`,
       `1. type="multiple_choice" (merujuk doc-1): WAJIB 4 opsi label "A","B","C","D", TEPAT 1 isCorrect=true.`,
@@ -202,7 +202,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       `Fokus Kompetensi: ${literacyFocus}`,
       `Aturan: kembalikan HANYA JSON valid. Gaya petualangan ramah (hindari kata "ujian"). lyraFallbackHint = 1 pertanyaan pemantik tanpa membocorkan jawaban.`,
       `Format JSON:`,
-      `{"title":"...","mechanic":"Reading Arena · 5 Model Tantangan","openingNarration":"...","closingNarration":"...","multipleChoice":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-1","lyraFallbackHint":"...","choices":[{"id":"s1-a","label":"A","text":"...","isCorrect":false,"feedback":"..."},{"id":"s1-b","label":"B","text":"...","isCorrect":true,"feedback":"..."},{"id":"s1-c","label":"C","text":"...","isCorrect":false,"feedback":"..."},{"id":"s1-d","label":"D","text":"...","isCorrect":false,"feedback":"..."}]},"matching":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-1","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","matchingPairs":[{"id":"m1","left":"...","right":"..."},{"id":"m2","left":"...","right":"..."},{"id":"m3","left":"...","right":"..."}],"matchingOptions":["...","...","...","..."]},"complexMc":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","choices":[{"id":"s3-a","label":"A","text":"...","isCorrect":true,"feedback":""},{"id":"s3-b","label":"B","text":"...","isCorrect":false,"feedback":""},{"id":"s3-c","label":"C","text":"...","isCorrect":true,"feedback":""},{"id":"s3-d","label":"D","text":"...","isCorrect":false,"feedback":""}]}}`,
+      `{"title":"...","mechanic":"Reading Arena · 6 Model Tantangan","openingNarration":"...","closingNarration":"...","multipleChoice":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-1","lyraFallbackHint":"...","choices":[{"id":"s1-a","label":"A","text":"...","isCorrect":false,"feedback":"..."},{"id":"s1-b","label":"B","text":"...","isCorrect":true,"feedback":"..."},{"id":"s1-c","label":"C","text":"...","isCorrect":false,"feedback":"..."},{"id":"s1-d","label":"D","text":"...","isCorrect":false,"feedback":"..."}]},"matching":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-1","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","matchingPairs":[{"id":"m1","left":"...","right":"..."},{"id":"m2","left":"...","right":"..."},{"id":"m3","left":"...","right":"..."}],"matchingOptions":["...","...","...","..."]},"complexMc":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","choices":[{"id":"s3-a","label":"A","text":"...","isCorrect":true,"feedback":""},{"id":"s3-b","label":"B","text":"...","isCorrect":false,"feedback":""},{"id":"s3-c","label":"C","text":"...","isCorrect":true,"feedback":""},{"id":"s3-d","label":"D","text":"...","isCorrect":false,"feedback":""}]}}`,
       ``,
       `DOKUMEN 1 (${doc1.title}):\n${doc1Summary}`,
       ``,
@@ -212,14 +212,15 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       .join('\n');
 
     const batchBPrompt = [
-      `Berdasarkan DUA dokumen bacaan berikut, susun TEPAT 2 tantangan literasi SMP:`,
+      `Berdasarkan DUA dokumen bacaan berikut, susun TEPAT 3 tantangan literasi SMP:`,
       `1. type="true_false" (gabungan doc-1 & doc-2): 3 pernyataan unik (campuran true dan false) beserta explanation singkat.`,
       `2. type="short_answer" (gabungan doc-1 & doc-2): pertanyaan jawaban singkat 1–4 kata/frasa yang PASTI tertulis di teks. acceptedAnswers = 2–3 variasi jawaban/kata kunci yang valid. matchMode = "contains_any" atau "contains_all".`,
+      `3. type="long_answer" (gabungan doc-1 & doc-2): pertanyaan uraian yang WAJIB dijawab minimal 1 kalimat utuh berisi alasan/bukti dari bacaan. Sertakan minWords (6 sampai 8), requiredKeywords (4–6 kata kunci bukti yang mungkin ditulis siswa, huruf kecil, satu kata per item), longAnswerPlaceholder, dan sampleAnswer (contoh 1–2 kalimat utuh).`,
       `Dunia: ${worldNameEn} (${worldNameId}) — Level ${levelNumber} (${literacyLevel}).`,
       textTypeName ? `Jenis Teks: ${textTypeName}.` : '',
       `Aturan: kembalikan HANYA JSON valid. Gaya petualangan ramah (hindari kata "ujian"). lyraFallbackHint = 1 pertanyaan pemantik tanpa membocorkan jawaban.`,
       `Format JSON:`,
-      `{"trueFalse":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","trueFalseStatements":[{"id":"tf1","statement":"...","isTrue":true,"explanation":"..."},{"id":"tf2","statement":"...","isTrue":false,"explanation":"..."},{"id":"tf3","statement":"...","isTrue":true,"explanation":"..."}]},"shortAnswer":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","acceptedAnswers":["...","..."],"matchMode":"contains_any","shortAnswerPlaceholder":"Ketik jawaban singkat..."}}`,
+      `{"trueFalse":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","trueFalseStatements":[{"id":"tf1","statement":"...","isTrue":true,"explanation":"..."},{"id":"tf2","statement":"...","isTrue":false,"explanation":"..."},{"id":"tf3","statement":"...","isTrue":true,"explanation":"..."}]},"shortAnswer":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","acceptedAnswers":["...","..."],"matchMode":"contains_any","shortAnswerPlaceholder":"Ketik jawaban singkat..."},"longAnswer":{"title":"...","focusCompetency":"...","prompt":"...","relatedDocId":"doc-2","lyraFallbackHint":"...","successFeedback":"...","retryFeedback":"...","minWords":6,"requiredKeywords":["kata1","kata2","kata3","kata4"],"longAnswerPlaceholder":"Tulis minimal 1 kalimat utuh beserta bukti dari bacaan...","sampleAnswer":"..."}}`,
       ``,
       `DOKUMEN 1 (${doc1.title}):\n${doc1Summary}`,
       ``,
@@ -279,6 +280,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     const parsedB = extractJsonObject(rawBatchB) as {
       trueFalse?: RawGeneratedStep;
       shortAnswer?: RawGeneratedStep;
+      longAnswer?: RawGeneratedStep;
     };
 
     const steps = [
@@ -297,12 +299,15 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       parsedB.shortAnswer
         ? normalizeGeneratedStep(parsedB.shortAnswer, 'short_answer', 5, literacyLevel)
         : null,
+      parsedB.longAnswer
+        ? normalizeGeneratedStep(parsedB.longAnswer, 'long_answer', 6, literacyLevel)
+        : null,
     ].filter((s): s is NonNullable<typeof s> => Boolean(s && s.prompt));
 
-    if (steps.length < 3) {
+    if (steps.length < 4) {
       res.status(502).json({
         code: 'INVALID_STRUCTURE',
-        error: 'Struktur 5 model tantangan dari AI belum lengkap. Silakan coba generate ulang.',
+        error: 'Struktur 6 model tantangan dari AI belum lengkap. Silakan coba generate ulang.',
       });
       return;
     }
@@ -316,7 +321,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
         title: String(parsedA.title || `Misi ${worldNameId}`).slice(0, 120),
         subtitle: `${textTypeName ? `${textTypeName} · ` : ''}Level ${levelNumber} · ${worldNameId}`.slice(0, 160),
         crystalName,
-        mechanic: String(parsedA.mechanic || 'Reading Arena · 5 Model Tantangan').slice(0, 100),
+        mechanic: String(parsedA.mechanic || 'Reading Arena · 6 Model Tantangan').slice(0, 100),
         competencyId,
         xpReward: Math.min(300, 120 + levelNumber * 25),
         coinReward: Math.min(180, 45 + levelNumber * 15),

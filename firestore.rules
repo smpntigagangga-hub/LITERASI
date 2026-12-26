@@ -374,6 +374,16 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'schoolName', 'gradeLevel', 'classId', 'avatarTheme', 'updatedAt'
             ])
+          ) ||
+          (
+            // Penonaktifan satu arah oleh sistem anti-cheating (active: true -> false saja).
+            // Pengaktifan kembali (false -> true) HANYA dapat dilakukan oleh Admin.
+            isOwner(uid)
+            && existing().active == true
+            && incoming().active == false
+            && incoming().role == existing().role
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
           )
         );
       allow delete: if isValidId(uid) && isAdmin();

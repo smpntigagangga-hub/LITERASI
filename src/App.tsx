@@ -507,6 +507,7 @@ function LiteraShell() {
                   <MissionArenaView
                     key={`${activeMissionWorldId}-${customQuest?.id || 'default'}`}
                     uid={profile.uid}
+                    userRole={profile.role}
                     progress={progress}
                     gameSettings={gameSettings}
                     lyraStatus={lyraStatus}

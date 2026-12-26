@@ -31,6 +31,7 @@ interface AuthContextValue {
   authError: string | null;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
+  signOutWithReason: (reason: string) => Promise<void>;
   refreshUserData: () => Promise<void>;
   clearError: () => void;
 }
@@ -68,11 +69,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     'checking' | 'connected' | 'offline' | 'error'
   >('checking');
   const [signingIn, setSigningIn] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('lq_deactivated_notice');
+      if (saved) {
+        window.sessionStorage.removeItem('lq_deactivated_notice');
+        return saved;
+      }
+    } catch {
+      // Abaikan bila storage tidak tersedia
+    }
+    return null;
+  });
 
   const loadProfileData = useCallback(async (user: User) => {
     try {
       const data = await ensureUserAndProgress(user);
+      if (!data.profile.active) {
+        const lockMessage =
+          'Akun Anda sedang dinonaktifkan karena pelanggaran mode fokus atau keputusan Admin. Anda tidak dapat masuk sampai Admin mengaktifkan kembali akun Anda.';
+        setProfile(null);
+        setProgress(null);
+        setAuthError(lockMessage);
+        try {
+          await firebaseSignOut(auth);
+        } catch {
+          // Abaikan error signOut sekunder
+        }
+        return;
+      }
       setProfile(data.profile);
       setProgress(data.progress);
       setAuthError(null);
@@ -100,10 +125,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!active) return;
-      setFirebaseUser(user);
       if (user) {
         await loadProfileData(user);
+        if (active) {
+          setFirebaseUser(auth.currentUser);
+        }
       } else {
+        setFirebaseUser(null);
         setProfile(null);
         setProgress(null);
       }
@@ -133,6 +161,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await firebaseSignOut(auth);
   }, []);
 
+  const signOutWithReason = useCallback(async (reason: string) => {
+    try {
+      window.sessionStorage.setItem('lq_deactivated_notice', reason);
+    } catch {
+      // Abaikan bila storage tidak tersedia
+    }
+    setProfile(null);
+    setProgress(null);
+    setFirebaseUser(null);
+    setAuthError(reason);
+    try {
+      await firebaseSignOut(auth);
+    } catch {
+      // Pastikan state kembali ke halaman login meski jaringan terganggu
+    }
+  }, []);
+
   const refreshUserData = useCallback(async () => {
     if (auth.currentUser) {
       await loadProfileData(auth.currentUser);
@@ -152,6 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authError,
       signInWithGoogle,
       signOut,
+      signOutWithReason,
       refreshUserData,
       clearError,
     }),
@@ -165,6 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authError,
       signInWithGoogle,
       signOut,
+      signOutWithReason,
       refreshUserData,
       clearError,
     ]

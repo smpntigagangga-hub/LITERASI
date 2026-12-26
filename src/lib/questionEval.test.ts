@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WORLD1_MISSION_1 } from '../data/questWorld1';
 import {
+  countAnswerWords,
   evaluateComplexMc,
+  evaluateLongAnswer,
   evaluateMatching,
   evaluateMultipleChoice,
   evaluateShortAnswer,
@@ -12,7 +14,7 @@ import {
   normalizeAnswerText,
 } from './questionEval';
 
-test('WORLD1_MISSION_1 includes all 5 requested question models', () => {
+test('WORLD1_MISSION_1 includes all 6 requested question models', () => {
   const types = WORLD1_MISSION_1.steps.map((s) => getStepType(s));
   assert.deepEqual(types, [
     'multiple_choice',
@@ -20,6 +22,7 @@ test('WORLD1_MISSION_1 includes all 5 requested question models', () => {
     'complex_mc',
     'true_false',
     'short_answer',
+    'long_answer',
   ]);
   // Pilihan ganda harus punya 4 opsi
   assert.equal(WORLD1_MISSION_1.steps[0].choices?.length, 4);
@@ -98,6 +101,36 @@ test('evaluateShortAnswer normalizes punctuation and casing across match modes',
     evaluateShortAnswer(
       { ...step, acceptedAnswers: ['air sungai'], matchMode: 'contains_any' },
       'melalui air sungai di barat'
+    ).correct,
+    true
+  );
+});
+
+test('evaluateLongAnswer enforces at least one complete sentence and evidence keywords', () => {
+  const step = WORLD1_MISSION_1.steps[5];
+  assert.equal(countAnswerWords('   '), 0);
+  assert.equal(countAnswerWords('Banyak penjelajah gagal karena terburu-buru.'), 6);
+  assert.equal(evaluateLongAnswer(step, '').incomplete, true);
+  assert.equal(evaluateLongAnswer(step, 'terburu buru').incomplete, true);
+  assert.equal(
+    evaluateLongAnswer(step, 'altar altar altar altar altar altar altar').correct,
+    false
+  );
+  assert.equal(
+    evaluateLongAnswer(step, 'Saya tidak suka berjalan di hutan pada pagi hari yang sangat dingin sekali').correct,
+    false
+  );
+  assert.equal(
+    evaluateLongAnswer(
+      step,
+      'Banyak penjelajah gagal karena terlalu terburu-buru dan tidak berhenti lima detik di depan altar batu.'
+    ).correct,
+    true
+  );
+  assert.equal(
+    evaluateLongAnswer(
+      { ...step, requiredKeywords: [], minWords: 6 },
+      'Cerita ini sangat menarik untuk dibaca bersama teman di sekolah.'
     ).correct,
     true
   );

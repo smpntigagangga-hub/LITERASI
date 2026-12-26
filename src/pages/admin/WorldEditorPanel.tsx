@@ -306,7 +306,7 @@ export function WorldEditorPanel({
     } else if (failCount === 0) {
       setPublishMessage({
         kind: 'ok',
-        text: `Selesai! ${successCount} tantangan AI (5 model soal) untuk "${targetLabel}" berhasil dibuat dan langsung tersimpan ke Firestore.`,
+        text: `Selesai! ${successCount} tantangan AI (6 model soal) untuk "${targetLabel}" berhasil dibuat dan langsung tersimpan ke Firestore.`,
       });
     } else {
       setPublishMessage({
@@ -502,7 +502,7 @@ export function WorldEditorPanel({
                 onChange={(e) => setBulkOverwrite(e.target.checked)}
                 className="rounded border-slate-600 bg-[#0B1221] accent-violet-500"
               />
-              <span>Timpa & perbarui juga level yang sudah memiliki Misi AI (5 model soal)</span>
+              <span>Timpa & perbarui juga level yang sudah memiliki Misi AI (6 model soal)</span>
             </label>
           )}
 
@@ -942,8 +942,8 @@ export function WorldEditorPanel({
                     Generator Tantangan Otomatis AI (Gemini)
                   </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Membuat 2 dokumen bacaan + 5 model tantangan otomatis (PG 4 opsi, Mencocokkan, PG
-                    Kompleks, Benar–Salah, dan Jawaban Diketik).
+                    Membuat 2 dokumen bacaan + 6 model tantangan otomatis (PG 4 opsi, Mencocokkan, PG
+                    Kompleks, Benar–Salah, Jawaban Diketik, dan Jawaban Panjang min. 1 kalimat utuh).
                   </p>
                 </div>
                 <button

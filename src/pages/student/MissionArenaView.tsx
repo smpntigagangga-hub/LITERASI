@@ -1,11 +1,12 @@
 /**
  * Reading Arena & Misi Interaktif LITERA QUEST.
- * Mendukung 5 model tantangan AKM literasi di setiap tahap:
+ * Mendukung 6 model tantangan AKM literasi di setiap tahap:
  * 1. Pilihan Ganda (4 opsi)
  * 2. Mencocokkan
  * 3. Pilihan Ganda Kompleks (jawaban lebih dari 1)
  * 4. Benar – Salah
  * 5. Jawaban Diketik (isian singkat)
+ * 6. Jawaban Panjang (minimal 1 kalimat utuh)
  */
 import {
   AlertTriangle,
@@ -17,6 +18,7 @@ import {
   CheckSquare,
   Coins,
   Compass,
+  FileText,
   Keyboard,
   Link2,
   Loader2,
@@ -30,8 +32,9 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { CrystalSocket } from '../../components/LiteraEmblem';
+import { useAuth } from '../../context/AuthContext';
 import { WORLD1_MISSION_1, type PlayableQuest } from '../../data/questWorld1';
 import { countWordsInDocuments } from '../../data/textTypeCatalog';
 import { LQ_ASSETS } from '../../data/worldCatalog';
@@ -39,6 +42,7 @@ import {
   logSecurityEvent,
   saveMissionAttempt,
   saveMissionCompletion,
+  suspendOwnAccountForViolation,
 } from '../../firebase/services';
 import {
   computeMissionCompletionUpdate,
@@ -47,7 +51,9 @@ import {
 } from '../../lib/literaLogic';
 import { askLyraBackend } from '../../lib/lyraClient';
 import {
+  countAnswerWords,
   evaluateComplexMc,
+  evaluateLongAnswer,
   evaluateMatching,
   evaluateMultipleChoice,
   evaluateShortAnswer,
@@ -64,10 +70,12 @@ import type {
   MissionStepAttemptDetail,
   QuestionType,
   StudentProgress,
+  UserRole,
 } from '../../types/litera';
 
 interface MissionArenaViewProps {
   uid: string;
+  userRole?: UserRole;
   progress: StudentProgress;
   gameSettings: GameSettings | null;
   lyraStatus: LyraStatus | null;
@@ -89,6 +97,8 @@ function getTypeIcon(type: QuestionType) {
       return ToggleLeft;
     case 'short_answer':
       return Keyboard;
+    case 'long_answer':
+      return FileText;
     default:
       return CheckCircle2;
   }
@@ -96,6 +106,7 @@ function getTypeIcon(type: QuestionType) {
 
 export function MissionArenaView({
   uid,
+  userRole = 'SISWA',
   progress,
   gameSettings,
   lyraStatus,
@@ -106,13 +117,14 @@ export function MissionArenaView({
   onGoToWorlds,
   onProgressUpdated,
 }: MissionArenaViewProps) {
+  const { signOutWithReason } = useAuth();
   const quest = questOverride || WORLD1_MISSION_1;
   const heroImage = worldImage || LQ_ASSETS.worldForest;
   const [phase, setPhase] = useState<'intro' | 'play' | 'complete'>('intro');
   const [stepIndex, setStepIndex] = useState(0);
   const [activeDocId, setActiveDocId] = useState(quest.documents[0]?.id || 'doc-1');
 
-  // State untuk 5 model jawaban
+  // State untuk 6 model jawaban
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
   const [selectedComplexIds, setSelectedComplexIds] = useState<string[]>([]);
   const [matchingSelections, setMatchingSelections] = useState<Record<string, string>>({});
@@ -133,11 +145,11 @@ export function MissionArenaView({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [result, setResult] = useState<MissionCompletionResult | null>(null);
+  const [suspendingAccount, setSuspendingAccount] = useState(false);
+  const suspendingRef = useRef(false);
 
   const antiCheatEnabled = gameSettings?.antiCheatEnabled ?? true;
   const maxTabWarnings = Math.max(1, gameSettings?.maxTabWarnings ?? 3);
-  const autoLockOnViolation = gameSettings?.autoLockOnViolation ?? false;
-  const requireTeacherUnlock = gameSettings?.requireTeacherUnlock ?? false;
 
   const handleAntiCheatViolation = useCallback(
     (nextCount: number, reason: string, isLocked: boolean) => {
@@ -147,14 +159,25 @@ export function MissionArenaView({
         isLocked ? 'critical' : 'warning',
         `Misi "${quest.title}" (${quest.worldId}): ${reason} (peringatan ${nextCount}/${maxTabWarnings}).`
       ).catch(() => {});
+
+      if (isLocked && userRole !== 'ADMIN' && !suspendingRef.current) {
+        suspendingRef.current = true;
+        setSuspendingAccount(true);
+        const lockReason = `Akun Anda dinonaktifkan secara otomatis karena melakukan pelanggaran mode fokus sebanyak ${nextCount} kali. Anda tidak dapat masuk kembali sampai Admin mengaktifkan ulang akun Anda.`;
+        void (async () => {
+          await suspendOwnAccountForViolation(uid, nextCount, reason);
+          await signOutWithReason(lockReason);
+        })();
+      }
     },
-    [uid, quest.title, quest.worldId, maxTabWarnings]
+    [uid, userRole, quest.title, quest.worldId, maxTabWarnings, signOutWithReason]
   );
 
+  // Selalu aktifkan kunci otomatis pada batas pelanggaran (bawaan 3×) saat mode fokus aktif
   const antiCheat = useAntiCheat({
     enabled: phase === 'play' && antiCheatEnabled,
     maxWarnings: maxTabWarnings,
-    autoLock: autoLockOnViolation,
+    autoLock: true,
     onViolation: handleAntiCheatViolation,
   });
 
@@ -248,6 +271,13 @@ export function MissionArenaView({
     if (e) e.preventDefault();
     if (stepCleared || antiCheat.locked) return;
     const evalRes = evaluateShortAnswer(currentStep, typedAnswer);
+    recordSubmissionResult(evalRes);
+  }
+
+  function handleCheckLongAnswer(e?: FormEvent) {
+    if (e) e.preventDefault();
+    if (stepCleared || antiCheat.locked) return;
+    const evalRes = evaluateLongAnswer(currentStep, typedAnswer);
     recordSubmissionResult(evalRes);
   }
 
@@ -1090,6 +1120,76 @@ export function MissionArenaView({
             </form>
           )}
 
+          {/* 6. JAWABAN PANJANG (MINIMAL 1 KALIMAT UTUH) */}
+          {currentType === 'long_answer' && (() => {
+            const minWords = Math.max(4, Math.min(30, Math.round(currentStep.minWords || 6)));
+            const liveWords = countAnswerWords(typedAnswer);
+            const meetsWordMin = liveWords >= minWords;
+
+            return (
+              <form onSubmit={handleCheckLongAnswer} className="space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor={`long-answer-${currentStep.id}`}
+                      className="text-xs font-medium text-slate-300"
+                    >
+                      Tulis minimal 1 kalimat utuh berdasarkan bacaan:
+                    </label>
+                    <span
+                      className={`font-mono text-[11px] tabular-nums ${
+                        meetsWordMin ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      {liveWords} / min. {minWords} kata
+                    </span>
+                  </div>
+                  <textarea
+                    id={`long-answer-${currentStep.id}`}
+                    rows={4}
+                    disabled={stepCleared}
+                    maxLength={800}
+                    value={typedAnswer}
+                    onChange={(e) => {
+                      setCheckedAttempt(false);
+                      setTypedAnswer(e.target.value);
+                    }}
+                    placeholder={
+                      currentStep.longAnswerPlaceholder ||
+                      'Tulis jawaban lengkap minimal 1 kalimat utuh beserta bukti atau alasan dari bacaan...'
+                    }
+                    className={`w-full p-4 rounded-xl bg-[#0B1221] border text-sm text-slate-100 placeholder:text-slate-500 leading-relaxed focus:outline-none disabled:opacity-80 resize-y ${
+                      stepCleared
+                        ? 'border-emerald-400/60 bg-emerald-950/30'
+                        : 'border-slate-600/80 focus:border-cyan-400'
+                    }`}
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    Pastikan jawabanmu berupa kalimat utuh (bukan hanya 1–2 kata) dan memuat alasan
+                    atau bukti dari dokumen bacaan.
+                  </p>
+                </div>
+
+                {!stepCleared && (
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    Periksa Kalimat Jawaban
+                  </button>
+                )}
+
+                {stepCleared && currentStep.sampleAnswer && (
+                  <div className="rounded-xl bg-emerald-950/30 border border-emerald-500/30 p-3 text-xs text-emerald-100/90 space-y-1">
+                    <p className="font-semibold text-emerald-300">Contoh kalimat rujukan:</p>
+                    <p className="leading-relaxed">{currentStep.sampleAnswer}</p>
+                  </div>
+                )}
+              </form>
+            );
+          })()}
+
           {feedback && (
             <div
               role="status"
@@ -1178,10 +1278,10 @@ export function MissionArenaView({
               </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed bg-[#0B1221]/80 rounded-lg p-3 border border-slate-700/60">
-              Peringatan ini tercatat di laporan belajar dan dapat dilihat oleh guru/admin.
-              {autoLockOnViolation
-                ? ` Jika mencapai ${maxTabWarnings} peringatan, sesi misi akan dikunci otomatis.`
-                : ' Tetaplah fokus di halaman misi hingga selesai.'}
+              Peringatan ini tercatat di laporan belajar dan dapat dilihat oleh guru/admin. Jika
+              mencapai <strong>{maxTabWarnings}× pelanggaran</strong>, akun akan otomatis{' '}
+              <strong>dinonaktifkan</strong>, dikeluarkan ke halaman login, dan hanya Admin yang
+              dapat mengaktifkannya kembali.
             </p>
             <button
               type="button"
@@ -1194,7 +1294,7 @@ export function MissionArenaView({
         </div>
       )}
 
-      {/* Layar Kunci Otomatis Anti-Cheating */}
+      {/* Layar Kunci Otomatis Anti-Cheating (3× pelanggaran -> nonaktifkan & logout) */}
       {antiCheat.locked && (
         <div
           role="dialog"
@@ -1208,37 +1308,41 @@ export function MissionArenaView({
             </div>
             <div className="space-y-1.5">
               <h3 id="ac-locked-title" className="font-display text-xl font-bold text-red-200">
-                Sesi Misi Terkunci
+                {userRole === 'ADMIN'
+                  ? 'Simulasi Kunci Otomatis (Mode Admin)'
+                  : 'Akun Dinonaktifkan Otomatis'}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Batas peringatan fokus ({antiCheat.warnings}/{maxTabWarnings}) telah tercapai.
-                Kejadian ini sudah tercatat dalam log keamanan dan laporan pengguna.
+                {userRole === 'ADMIN'
+                  ? `Batas pelanggaran fokus (${antiCheat.warnings}/${maxTabWarnings}) tercapai. Pada akun pengguna/siswa sungguhan, akun akan langsung dinonaktifkan dan dikeluarkan ke halaman login sampai Admin mengaktifkannya kembali.`
+                  : `Batas pelanggaran fokus (${antiCheat.warnings}/${maxTabWarnings}) telah tercapai. Akun Anda sedang dinonaktifkan dan Anda akan dikembalikan ke halaman login. Hubungi Admin untuk mengaktifkan kembali akun Anda.`}
               </p>
             </div>
-            {requireTeacherUnlock ? (
-              <p className="text-xs text-amber-200 bg-amber-950/50 border border-amber-500/35 rounded-lg p-3">
-                Pengaturan admin mengharuskan konfirmasi guru/admin sebelum mengulang misi ini.
+            {suspendingAccount && (
+              <p className="inline-flex items-center justify-center gap-2 text-xs text-red-200">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Menonaktifkan akun dan mengeluarkan sesi...
               </p>
-            ) : null}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-              {!requireTeacherUnlock && (
+            )}
+            {userRole === 'ADMIN' && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={resetMission}
                   className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-amber-400/50 text-xs font-semibold text-amber-200 hover:bg-amber-950/40 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Ulangi dari Awal
+                  Ulangi Pratinjau
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={onBack}
-                className="inline-flex items-center gap-1.5 h-10 px-5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
-              >
-                Kembali ke Beranda
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="inline-flex items-center gap-1.5 h-10 px-5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer"
+                >
+                  Kembali ke Beranda
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

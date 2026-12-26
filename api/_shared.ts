@@ -207,7 +207,8 @@ export type NormalizedStepType =
   | 'matching'
   | 'complex_mc'
   | 'true_false'
-  | 'short_answer';
+  | 'short_answer'
+  | 'long_answer';
 
 export interface RawGeneratedStep {
   id?: string;
@@ -238,6 +239,10 @@ export interface RawGeneratedStep {
   acceptedAnswers?: string[];
   matchMode?: string;
   shortAnswerPlaceholder?: string;
+  minWords?: number;
+  requiredKeywords?: string[];
+  longAnswerPlaceholder?: string;
+  sampleAnswer?: string;
 }
 
 export function normalizeGeneratedStep(
@@ -341,6 +346,29 @@ export function normalizeGeneratedStep(
       .filter((t) => t.statement)
       .slice(0, 4);
     return { ...common, trueFalseStatements: statements };
+  }
+
+  if (forcedType === 'long_answer') {
+    const rawMin = Number(raw.minWords);
+    const minWords =
+      Number.isFinite(rawMin) && rawMin >= 4 ? Math.min(20, Math.round(rawMin)) : 6;
+    const requiredKeywords = Array.from(
+      new Set(
+        (raw.requiredKeywords || [])
+          .map((k) => String(k || '').trim().toLowerCase().slice(0, 40))
+          .filter((k) => k.length >= 2)
+      )
+    ).slice(0, 8);
+    return {
+      ...common,
+      minWords,
+      requiredKeywords,
+      longAnswerPlaceholder: String(
+        raw.longAnswerPlaceholder ||
+          'Tulis jawaban lengkap minimal 1 kalimat utuh disertai bukti bacaan...'
+      ).slice(0, 120),
+      sampleAnswer: raw.sampleAnswer ? String(raw.sampleAnswer).trim().slice(0, 320) : undefined,
+    };
   }
 
   // short_answer

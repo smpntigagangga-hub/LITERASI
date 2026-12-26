@@ -218,8 +218,8 @@ export const DEFAULT_GAME_SETTINGS: Omit<GameSettings, 'updatedAt'> = {
   defaultHintLevel: 1,
   antiCheatEnabled: true,
   maxTabWarnings: 3,
-  autoLockOnViolation: false,
-  requireTeacherUnlock: false,
+  autoLockOnViolation: true,
+  requireTeacherUnlock: true,
   sessionMode: 'latihan',
 };
 
