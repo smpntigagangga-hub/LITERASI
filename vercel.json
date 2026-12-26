@@ -1,0 +1,22 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/ai/generate-quest.ts": {
+      "maxDuration": 60
+    },
+    "api/ai/literacy-advice.ts": {
+      "maxDuration": 30
+    },
+    "api/lyra.ts": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

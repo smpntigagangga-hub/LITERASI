@@ -1,0 +1,525 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'indrawijayakusumaasli@gmail.com';
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function currentUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && userDocExists() && currentUserRole() == 'ADMIN');
+    }
+    function isTeacher() {
+      return isVerified() && userDocExists() && currentUserRole() == 'GURU';
+    }
+
+    // 3. Entity Validation Blueprints (called on both create and update)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'role', 'active',
+          'schoolName', 'gradeLevel', 'classId', 'avatarTheme', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role in ['ADMIN', 'GURU', 'SISWA']
+        && data.active is bool
+        && (!('schoolName' in data) || (data.schoolName is string && data.schoolName.size() <= 120))
+        && (!('gradeLevel' in data) || data.gradeLevel in ['VII', 'VIII', 'IX', '-'])
+        && (!('classId' in data) || (data.classId is string && data.classId.size() <= 128))
+        && (!('avatarTheme' in data) || data.avatarTheme in ['cyan', 'violet', 'gold', 'emerald'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentProgress(data) {
+      return data.keys().hasAll([
+          'uid', 'xp', 'coins', 'playerLevel', 'title', 'questStreak',
+          'crystalsFound', 'completedQuestIds', 'activeWorldId',
+          'competencyScores', 'aiHintsUsed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'xp', 'coins', 'playerLevel', 'title', 'questStreak',
+          'crystalsFound', 'completedQuestIds', 'activeWorldId',
+          'competencyScores', 'aiHintsUsed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.xp is int && data.xp >= 0 && data.xp <= 1000000
+        && data.coins is int && data.coins >= 0 && data.coins <= 1000000
+        && data.playerLevel is int && data.playerLevel >= 1 && data.playerLevel <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 60
+        && data.questStreak is int && data.questStreak >= 0 && data.questStreak <= 3650
+        && data.crystalsFound is list && data.crystalsFound.size() <= 6
+        && (data.crystalsFound.size() == 0 || data.crystalsFound[0] is string)
+        && data.completedQuestIds is list && data.completedQuestIds.size() <= 200
+        && (data.completedQuestIds.size() == 0 || data.completedQuestIds[0] is string)
+        && data.activeWorldId is string && data.activeWorldId.size() <= 64
+        && data.competencyScores is map && data.competencyScores.size() <= 20
+        && data.aiHintsUsed is int && data.aiHintsUsed >= 0 && data.aiHintsUsed <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasAll(['id', 'name', 'gradeLevel', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'gradeLevel', 'teacherUid', 'teacherName', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.gradeLevel in ['VII', 'VIII', 'IX']
+        && (!('teacherUid' in data) || (data.teacherUid is string && data.teacherUid.size() <= 128))
+        && (!('teacherName' in data) || (data.teacherName is string && data.teacherName.size() <= 80))
+        && data.status in ['active', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorld(data) {
+      return data.keys().hasAll([
+          'id', 'order', 'nameEn', 'nameId', 'crystalName', 'theme',
+          'introStory', 'unlockedByDefault', 'status', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'order', 'nameEn', 'nameId', 'crystalName', 'theme',
+          'introStory', 'unlockedByDefault', 'prerequisiteWorldId', 'status',
+          'literacyLevel', 'imageUrl', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.order is int && data.order >= 1 && data.order <= 6
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
+        && data.nameId is string && data.nameId.size() >= 1 && data.nameId.size() <= 80
+        && data.crystalName is string && data.crystalName.size() >= 1 && data.crystalName.size() <= 80
+        && data.theme is string && data.theme.size() <= 400
+        && data.introStory is string && data.introStory.size() <= 1200
+        && data.unlockedByDefault is bool
+        && (!('prerequisiteWorldId' in data) || (data.prerequisiteWorldId is string && data.prerequisiteWorldId.size() <= 64))
+        && (!('literacyLevel' in data) || (data.literacyLevel is string && data.literacyLevel.size() <= 80))
+        && (!('imageUrl' in data) || (
+          data.imageUrl is string
+          && data.imageUrl.size() <= 250000
+          && (
+            data.imageUrl.size() == 0
+            || data.imageUrl.matches('^(/|https://|data:image/(jpeg|png|webp);base64,).*')
+          )
+        ))
+        && data.status in ['active', 'draft', 'locked']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorldQuest(data) {
+      return data.keys().hasAll([
+          'worldId', 'id', 'title', 'subtitle', 'crystalName', 'mechanic',
+          'competencyId', 'xpReward', 'coinReward', 'openingNarration',
+          'closingNarration', 'documents', 'steps', 'generatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'worldId', 'id', 'title', 'subtitle', 'crystalName', 'mechanic',
+          'competencyId', 'xpReward', 'coinReward', 'openingNarration',
+          'closingNarration', 'documents', 'steps', 'generatedBy', 'updatedAt'
+        ])
+        && isValidId(data.worldId)
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() <= 160
+        && data.crystalName is string && data.crystalName.size() <= 80
+        && data.mechanic is string && data.mechanic.size() <= 100
+        && data.competencyId is string && data.competencyId.size() <= 64
+        && data.xpReward is int && data.xpReward >= 0 && data.xpReward <= 500
+        && data.coinReward is int && data.coinReward >= 0 && data.coinReward <= 500
+        && data.openingNarration is string && data.openingNarration.size() <= 1000
+        && data.closingNarration is string && data.closingNarration.size() <= 1000
+        && data.documents is list && data.documents.size() >= 1 && data.documents.size() <= 4
+        && data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 6
+        && data.generatedBy is string && data.generatedBy.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompetency(data) {
+      return data.keys().hasAll(['id', 'name', 'description', 'masteryThreshold', 'worldOrder', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'masteryThreshold', 'worldOrder', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && data.masteryThreshold is int && data.masteryThreshold >= 40 && data.masteryThreshold <= 100
+        && data.worldOrder is int && data.worldOrder >= 1 && data.worldOrder <= 6
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuest(data) {
+      return data.keys().hasAll([
+          'id', 'worldId', 'title', 'mechanic', 'difficulty', 'targetGrade',
+          'xpReward', 'coinReward', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'worldId', 'title', 'mechanic', 'difficulty', 'targetGrade',
+          'xpReward', 'coinReward', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.worldId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.mechanic is string && data.mechanic.size() >= 1 && data.mechanic.size() <= 60
+        && data.difficulty in ['dasar', 'menengah', 'tantangan']
+        && data.targetGrade in ['VII', 'VIII', 'IX', 'SEMUA']
+        && data.xpReward is int && data.xpReward >= 0 && data.xpReward <= 5000
+        && data.coinReward is int && data.coinReward >= 0 && data.coinReward <= 5000
+        && data.status in ['draft', 'published', 'archived']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameSettings(data) {
+      return data.keys().hasAll([
+          'leaderboardEnabled', 'xpMultiplier', 'maxHintsPerQuest', 'defaultHintLevel',
+          'antiCheatEnabled', 'maxTabWarnings', 'autoLockOnViolation',
+          'requireTeacherUnlock', 'sessionMode', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'leaderboardEnabled', 'xpMultiplier', 'maxHintsPerQuest', 'defaultHintLevel',
+          'antiCheatEnabled', 'maxTabWarnings', 'autoLockOnViolation',
+          'requireTeacherUnlock', 'sessionMode', 'activeTextTypeId', 'updatedAt'
+        ])
+        && data.leaderboardEnabled is bool
+        && (data.xpMultiplier is int || data.xpMultiplier is float)
+        && data.xpMultiplier >= 0.5 && data.xpMultiplier <= 5
+        && data.maxHintsPerQuest is int && data.maxHintsPerQuest >= 1 && data.maxHintsPerQuest <= 20
+        && data.defaultHintLevel is int && data.defaultHintLevel >= 1 && data.defaultHintLevel <= 4
+        && data.antiCheatEnabled is bool
+        && data.maxTabWarnings is int && data.maxTabWarnings >= 1 && data.maxTabWarnings <= 20
+        && data.autoLockOnViolation is bool
+        && data.requireTeacherUnlock is bool
+        && data.sessionMode in ['latihan', 'ujian']
+        && (!('activeTextTypeId' in data) || (
+          data.activeTextTypeId is string
+          && data.activeTextTypeId.size() >= 1
+          && data.activeTextTypeId.size() <= 64
+          && data.activeTextTypeId.matches('^[a-z0-9-]+$')
+        ))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiInteraction(data) {
+      return data.keys().hasAll(['uid', 'questId', 'hintLevel', 'question', 'response', 'provider', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'questId', 'hintLevel', 'question', 'response', 'provider', 'createdAt'])
+        && isValidId(data.uid)
+        && data.questId is string && data.questId.size() >= 1 && data.questId.size() <= 128
+        && data.hintLevel is int && data.hintLevel >= 1 && data.hintLevel <= 4
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 500
+        && data.response is string && data.response.size() >= 1 && data.response.size() <= 1000
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSecurityLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'severity', 'details', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'action', 'severity', 'details', 'createdAt'])
+        && isValidId(data.actorUid)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 100
+        && data.severity in ['info', 'warning', 'critical']
+        && data.details is string && data.details.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isSafeBrandingUrl(val) {
+      return val is string
+        && val.size() <= 250000
+        && (
+          val.size() == 0
+          || val.matches('^(/|https://|data:image/(jpeg|png|webp);base64,).*')
+        );
+    }
+
+    function isValidLoginBranding(data) {
+      return data.keys().hasAll([
+          'brandName', 'brandSubtitle', 'logoUrl', 'backgroundUrl',
+          'eyebrow', 'heroTitleLine1', 'heroTitleLine2', 'heroTitleHighlight',
+          'heroSubtitle', 'helperNote', 'developerName', 'developerRole',
+          'developerBio', 'developerPhotoUrl', 'developerContact', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName', 'brandSubtitle', 'logoUrl', 'backgroundUrl',
+          'eyebrow', 'heroTitleLine1', 'heroTitleLine2', 'heroTitleHighlight',
+          'heroSubtitle', 'helperNote', 'developerName', 'developerRole',
+          'developerBio', 'developerPhotoUrl', 'developerContact', 'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60
+        && data.brandSubtitle is string && data.brandSubtitle.size() <= 100
+        && isSafeBrandingUrl(data.logoUrl)
+        && isSafeBrandingUrl(data.backgroundUrl)
+        && data.eyebrow is string && data.eyebrow.size() <= 80
+        && data.heroTitleLine1 is string && data.heroTitleLine1.size() <= 80
+        && data.heroTitleLine2 is string && data.heroTitleLine2.size() <= 80
+        && data.heroTitleHighlight is string && data.heroTitleHighlight.size() <= 80
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 400
+        && data.helperNote is string && data.helperNote.size() <= 400
+        && data.developerName is string && data.developerName.size() <= 80
+        && data.developerRole is string && data.developerRole.size() <= 100
+        && data.developerBio is string && data.developerBio.size() <= 400
+        && isSafeBrandingUrl(data.developerPhotoUrl)
+        && data.developerContact is string && data.developerContact.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    // Startup connection check document (read-only public sentinel)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Public non-PII Login page & app branding config (writable strictly by Admin)
+    match /publicConfig/{docId} {
+      allow get: if docId == 'login';
+      allow list: if false;
+      allow create, update: if docId == 'login'
+        && isAdmin()
+        && isValidLoginBranding(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if docId == 'login' && isAdmin();
+    }
+
+    // Users & RBAC profiles (PII protected)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (
+        isOwner(uid) ||
+        isAdmin() ||
+        (isTeacher() && existing().role == 'SISWA')
+      );
+      allow list: if isAdmin() || (isTeacher() && existing().role == 'SISWA');
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().active == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'ADMIN') ||
+          (!isBootstrappedAdmin() && incoming().role == 'SISWA')
+        );
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(uid)
+            && incoming().role == existing().role
+            && incoming().active == existing().active
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'schoolName', 'gradeLevel', 'classId', 'avatarTheme', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Student progress (separated from literacy mastery grades)
+    match /studentProgress/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin() || isTeacher());
+      allow list: if isAdmin() || isTeacher();
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidStudentProgress(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().xp == 0
+        && incoming().coins == 0
+        && incoming().playerLevel == 1
+        && incoming().questStreak == 0
+        && incoming().crystalsFound.size() == 0
+        && incoming().completedQuestIds.size() == 0
+        && incoming().aiHintsUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidStudentProgress(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(uid)
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 300
+            && incoming().coins >= existing().coins
+            && incoming().coins <= existing().coins + 200
+            && incoming().playerLevel >= existing().playerLevel
+            && incoming().playerLevel <= existing().playerLevel + 2
+            && incoming().questStreak >= existing().questStreak
+            && incoming().questStreak <= existing().questStreak + 1
+            && incoming().crystalsFound.size() >= existing().crystalsFound.size()
+            && incoming().crystalsFound.size() <= existing().crystalsFound.size() + 1
+            && incoming().completedQuestIds.size() >= existing().completedQuestIds.size()
+            && incoming().completedQuestIds.size() <= existing().completedQuestIds.size() + 1
+            && incoming().aiHintsUsed >= existing().aiHintsUsed
+            && incoming().aiHintsUsed <= existing().aiHintsUsed + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'coins', 'playerLevel', 'title', 'questStreak',
+              'crystalsFound', 'completedQuestIds', 'activeWorldId',
+              'competencyScores', 'aiHintsUsed', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Classes (Admin managed; active classes readable by verified users)
+    match /classes/{classId} {
+      allow get: if isValidId(classId) && (isAdmin() || isTeacher() || (isVerified() && existing().status == 'active'));
+      allow list: if isAdmin() || isTeacher() || (isVerified() && existing().status == 'active');
+      allow create: if isAdmin()
+        && isValidId(classId)
+        && isValidClass(incoming())
+        && incoming().id == classId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(classId)
+        && isValidClass(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    // Six Worlds catalog
+    match /worlds/{worldId} {
+      allow get: if isValidId(worldId) && (isAdmin() || (isVerified() && existing().status in ['active', 'locked']));
+      allow list: if isAdmin() || (isVerified() && existing().status in ['active', 'locked']);
+      allow create: if isAdmin()
+        && isValidId(worldId)
+        && isValidWorld(incoming())
+        && incoming().id == worldId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(worldId)
+        && isValidWorld(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(worldId) && isAdmin();
+    }
+
+    // AI-generated or Admin-authored playable quests per world
+    match /worldQuests/{worldId} {
+      allow get: if isValidId(worldId) && isVerified();
+      allow list: if isAdmin() || (isVerified() && existing().xpReward >= 0);
+      allow create, update: if isAdmin()
+        && isValidId(worldId)
+        && isValidWorldQuest(incoming())
+        && incoming().worldId == worldId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(worldId) && isAdmin();
+    }
+
+    // Literacy Competencies
+    match /competencies/{competencyId} {
+      allow get: if isValidId(competencyId) && isVerified();
+      allow list: if isAdmin() || isTeacher() || (isVerified() && existing().worldOrder >= 1);
+      allow create: if isAdmin()
+        && isValidId(competencyId)
+        && isValidCompetency(incoming())
+        && incoming().id == competencyId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(competencyId)
+        && isValidCompetency(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(competencyId) && isAdmin();
+    }
+
+    // Quests (Admin manages all; students & teachers see published)
+    match /quests/{questId} {
+      allow get: if isValidId(questId) && (isAdmin() || isTeacher() || (isVerified() && existing().status == 'published'));
+      allow list: if isAdmin() || isTeacher() || (isVerified() && existing().status == 'published');
+      allow create: if isAdmin()
+        && isValidId(questId)
+        && isValidQuest(incoming())
+        && incoming().id == questId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(questId)
+        && isValidQuest(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(questId) && isAdmin();
+    }
+
+    // Global Game, AI Lyra, and Anti-Cheating Settings
+    match /gameSettings/{settingId} {
+      allow get: if isValidId(settingId) && isVerified();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && isValidGameSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // AI Lyra Interactions Log
+    match /aiInteractions/{interactionId} {
+      allow get: if isValidId(interactionId) && (isOwner(existing().uid) || isAdmin() || isTeacher());
+      allow list: if isAdmin() || isTeacher() || (isVerified() && existing().uid == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(interactionId)
+        && isValidAiInteraction(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(interactionId) && isAdmin();
+    }
+
+    // Security & Admin Audit Logs
+    match /securityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidSecurityLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

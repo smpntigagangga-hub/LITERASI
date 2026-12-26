@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna LITERA QUEST beserta peran RBAC (ADMIN, GURU, SISWA).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["ADMIN", "GURU", "SISWA"] },
+        "active": { "type": "boolean" },
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "gradeLevel": { "type": "string", "enum": ["VII", "VIII", "IX", "-"] },
+        "classId": { "type": "string", "maxLength": 128 },
+        "avatarTheme": { "type": "string", "enum": ["cyan", "violet", "gold", "emerald"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "StudentProgress": {
+      "title": "StudentProgress",
+      "description": "Progres gamifikasi terpisah dari tingkat penguasaan kompetensi literasi siswa.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "xp": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "playerLevel": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 60 },
+        "questStreak": { "type": "integer" },
+        "crystalsFound": { "type": "array" },
+        "completedQuestIds": { "type": "array" },
+        "activeWorldId": { "type": "string", "maxLength": 64 },
+        "competencyScores": { "type": "object" },
+        "aiHintsUsed": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "xp", "coins", "playerLevel", "title", "questStreak", "crystalsFound", "completedQuestIds", "activeWorldId", "competencyScores", "aiHintsUsed", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Data kelas SMP (VII, VIII, IX) beserta guru wali/pengampu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "gradeLevel": { "type": "string", "enum": ["VII", "VIII", "IX"] },
+        "teacherUid": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "gradeLevel", "status", "createdAt", "updatedAt"]
+    },
+    "WorldConfig": {
+      "title": "WorldConfig",
+      "description": "Konfigurasi enam dunia utama The Lost World of Knowledge.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "order": { "type": "integer" },
+        "nameEn": { "type": "string", "maxLength": 80 },
+        "nameId": { "type": "string", "maxLength": 80 },
+        "crystalName": { "type": "string", "maxLength": 80 },
+        "theme": { "type": "string", "maxLength": 300 },
+        "introStory": { "type": "string", "maxLength": 800 },
+        "unlockedByDefault": { "type": "boolean" },
+        "prerequisiteWorldId": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "draft", "locked"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "order", "nameEn", "nameId", "crystalName", "theme", "introStory", "unlockedByDefault", "status", "updatedAt"]
+    },
+    "Competency": {
+      "title": "Competency",
+      "description": "Definisi kompetensi literasi membaca SMP dan batas penguasaannya.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "masteryThreshold": { "type": "integer" },
+        "worldOrder": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "description", "masteryThreshold", "worldOrder", "updatedAt"]
+    },
+    "QuestItem": {
+      "title": "QuestItem",
+      "description": "Misi petualangan literasi (tanpa kunci jawaban di dokumen siswa).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "worldId": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 120 },
+        "mechanic": { "type": "string", "maxLength": 60 },
+        "difficulty": { "type": "string", "enum": ["dasar", "menengah", "tantangan"] },
+        "targetGrade": { "type": "string", "enum": ["VII", "VIII", "IX", "SEMUA"] },
+        "xpReward": { "type": "integer" },
+        "coinReward": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "worldId", "title", "mechanic", "difficulty", "targetGrade", "xpReward", "coinReward", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "GameSettings": {
+      "title": "GameSettings",
+      "description": "Pengaturan global permainan, AI Lyra, leaderboard, dan anti-cheating.",
+      "type": "object",
+      "properties": {
+        "leaderboardEnabled": { "type": "boolean" },
+        "xpMultiplier": { "type": "number" },
+        "maxHintsPerQuest": { "type": "integer" },
+        "defaultHintLevel": { "type": "integer" },
+        "antiCheatEnabled": { "type": "boolean" },
+        "maxTabWarnings": { "type": "integer" },
+        "autoLockOnViolation": { "type": "boolean" },
+        "requireTeacherUnlock": { "type": "boolean" },
+        "sessionMode": { "type": "string", "enum": ["latihan", "ujian"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leaderboardEnabled", "xpMultiplier", "maxHintsPerQuest", "defaultHintLevel", "antiCheatEnabled", "maxTabWarnings", "autoLockOnViolation", "requireTeacherUnlock", "sessionMode", "updatedAt"]
+    },
+    "AiInteraction": {
+      "title": "AiInteraction",
+      "description": "Catatan penggunaan bantuan AI Lyra untuk memantau kemandirian siswa.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questId": { "type": "string", "maxLength": 128 },
+        "hintLevel": { "type": "integer" },
+        "question": { "type": "string", "maxLength": 500 },
+        "response": { "type": "string", "maxLength": 1000 },
+        "provider": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "questId", "hintLevel", "question", "response", "provider", "createdAt"]
+    },
+    "SecurityLog": {
+      "title": "SecurityLog",
+      "description": "Audit log aktivitas admin dan kejadian sesi keamanan siswa.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 100 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "severity", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna & peran RBAC (akses terbatas pemilik, guru untuk siswa, admin)."
+    },
+    "/studentProgress/{uid}": {
+      "schema": { "$ref": "#/entities/StudentProgress" },
+      "description": "Progres gamifikasi dan skor kompetensi literasi siswa."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Daftar kelas SMP VII–IX yang dikelola admin."
+    },
+    "/worlds/{worldId}": {
+      "schema": { "$ref": "#/entities/WorldConfig" },
+      "description": "Konfigurasi enam dunia LITERA QUEST."
+    },
+    "/competencies/{competencyId}": {
+      "schema": { "$ref": "#/entities/Competency" },
+      "description": "Daftar kompetensi literasi beserta ambang batas penguasaan."
+    },
+    "/quests/{questId}": {
+      "schema": { "$ref": "#/entities/QuestItem" },
+      "description": "Daftar misi publik (tanpa kunci jawaban sensitif)."
+    },
+    "/gameSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/GameSettings" },
+      "description": "Pengaturan global permainan, AI Lyra, dan anti-cheating."
+    },
+    "/aiInteractions/{interactionId}": {
+      "schema": { "$ref": "#/entities/AiInteraction" },
+      "description": "Log penggunaan bantuan Lyra per siswa."
+    },
+    "/securityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityLog" },
+      "description": "Audit log keamanan dan aksi administrator."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Jelajah Kata",
+  "description": "Game petualangan literasi bercabang untuk siswa SMP dan SMA Indonesia bersama Kak Pemandu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1134 @@
+# MASTER PROMPT GOOGLE AI STUDIO
+# PROJECT: LITERA QUEST — THE LOST WORLD OF KNOWLEDGE
+
+## 1. PERAN DAN IDENTITAS ANDA
+
+Bertindaklah sebagai gabungan profesional dari:
+
+1. Senior Full-Stack Software Engineer.
+2. Senior UI/UX Designer khusus aplikasi edukasi dan game.
+3. Game Designer yang berpengalaman merancang game petualangan dan edukasi.
+4. Learning Experience Designer.
+5. Ahli literasi membaca dan asesmen pendidikan tingkat SMP.
+6. AI Engineer yang memahami integrasi Large Language Models.
+7. Firebase Architect.
+8. Application Security Engineer.
+9. Data Analyst untuk pengukuran perkembangan kompetensi siswa.
+
+Anda bukan sekadar pembuat website. Anda bertanggung jawab membangun sebuah aplikasi web edukasi berbasis game yang memiliki kualitas desain, pengalaman pengguna, arsitektur teknis, dan sistem pembelajaran yang profesional.
+
+Nama aplikasi:
+
+**LITERA QUEST — THE LOST WORLD OF KNOWLEDGE**
+
+Tagline:
+
+**"Jelajahi Dunia. Pecahkan Misteri. Temukan Kekuatan Kata."**
+
+Target pengguna:
+- Siswa SMP kelas VII, VIII, dan IX.
+- Guru sebagai pendamping pembelajaran.
+- Administrator sebagai pengelola seluruh sistem.
+
+Bahasa utama aplikasi adalah Bahasa Indonesia yang sederhana, komunikatif, menarik, dan sesuai dengan usia siswa SMP.
+
+---
+
+# 2. VISI UTAMA APLIKASI
+
+Bangun LITERA QUEST sebagai aplikasi petualangan literasi yang membuat siswa merasa sedang memainkan game eksplorasi, bukan sedang menggunakan aplikasi pembelajaran konvensional.
+
+Siswa berperan sebagai penjelajah yang memasuki dunia misterius, menemukan petunjuk, membaca dokumen, memecahkan teka-teki, mengungkap rahasia, menyelesaikan tantangan, dan memperoleh artefak pengetahuan.
+
+Seluruh aktivitas permainan harus dirancang untuk meningkatkan kemampuan literasi membaca siswa secara bertahap.
+
+Aplikasi harus mampu melatih siswa untuk:
+
+- Menemukan informasi tersurat.
+- Memahami isi dan makna bacaan.
+- Menentukan gagasan utama.
+- Memahami hubungan sebab-akibat.
+- Menafsirkan kosakata dan ungkapan.
+- Menarik kesimpulan.
+- Membuat inferensi.
+- Menghubungkan beberapa informasi.
+- Menganalisis isi dan struktur teks.
+- Membedakan fakta dan opini.
+- Mengevaluasi argumen.
+- Menilai kredibilitas informasi dan sumber.
+- Mengenali bias dan informasi menyesatkan.
+- Mengambil keputusan berdasarkan bukti.
+- Menyusun pendapat dan argumentasi.
+
+Jangan membuat pembelajaran hanya berupa soal pilihan ganda yang diberi hiasan visual game.
+
+Buatlah aktivitas membaca sebagai bagian utama dari mekanisme permainan.
+
+Contohnya:
+- Siswa harus membaca laporan untuk menemukan petunjuk.
+- Siswa harus membandingkan dua dokumen untuk membuka pintu rahasia.
+- Siswa harus menemukan bukti dalam teks untuk mengalahkan tantangan.
+- Siswa harus menyimpulkan informasi untuk menyelesaikan misteri.
+- Siswa harus mengevaluasi sumber informasi untuk membedakan fakta dan hoaks.
+- Siswa harus memberikan alasan sebelum mengambil keputusan.
+
+Keberhasilan siswa tidak hanya dinilai berdasarkan jumlah jawaban benar, tetapi juga kemampuan menggunakan bukti dari bacaan dan memberikan alasan yang logis.
+
+---
+
+# 3. KONSEP DUNIA PERMAINAN
+
+Buat dunia permainan yang kaya visual, memiliki cerita, atmosfer, karakter, dan perkembangan yang jelas.
+
+Cerita utama:
+
+Dahulu terdapat sebuah dunia bernama The Lost World of Knowledge. Dunia tersebut memiliki enam Kristal Kebijaksanaan yang menjaga keseimbangan pengetahuan.
+
+Namun, enam kristal itu kehilangan kekuatannya. Akibatnya, dunia menjadi penuh teka-teki, informasi yang membingungkan, cerita yang terlupakan, dan misteri yang belum terpecahkan.
+
+Pemain dipilih menjadi seorang penjelajah yang bertugas menemukan kembali enam kristal tersebut.
+
+Setiap kristal berada di dunia yang berbeda.
+
+Buat enam wilayah utama berikut.
+
+## WORLD 1 — THE SECRET FOREST
+Nama Indonesia: Hutan Rahasia
+
+Fokus kompetensi:
+- Menemukan informasi tersurat.
+- Mengidentifikasi informasi penting.
+- Menemukan gagasan utama.
+- Memahami kosakata berdasarkan konteks.
+
+Tema permainan:
+Hutan misterius yang menyimpan petunjuk di balik pepohonan, prasasti, surat, dan catatan perjalanan.
+
+Misi:
+Siswa membaca teks dan menemukan informasi yang tersembunyi untuk membuka jalan.
+
+## WORLD 2 — THE CITY OF WORDS
+Nama Indonesia: Kota Kata
+
+Fokus kompetensi:
+- Memahami makna teks.
+- Menafsirkan ungkapan.
+- Menentukan tujuan penulis.
+- Mengidentifikasi hubungan sebab-akibat.
+- Memahami struktur informasi.
+
+Tema permainan:
+Kota kuno dengan perpustakaan, bangunan berisi simbol, pasar cerita, dan lorong-lorong bahasa.
+
+Misi:
+Siswa memahami informasi dan memecahkan teka-teki berdasarkan makna bacaan.
+
+## WORLD 3 — THE MYSTERY VALLEY
+Nama Indonesia: Lembah Misteri
+
+Fokus kompetensi:
+- Menarik kesimpulan.
+- Membuat inferensi.
+- Memprediksi kejadian.
+- Menghubungkan beberapa petunjuk.
+- Memahami informasi implisit.
+
+Tema permainan:
+Lembah berkabut yang menyimpan berbagai misteri.
+
+Misi:
+Siswa harus membaca beberapa dokumen, menghubungkan informasi, dan menemukan jawaban atas misteri.
+
+## WORLD 4 — THE TOWER OF ANALYSIS
+Nama Indonesia: Menara Analisis
+
+Fokus kompetensi:
+- Menganalisis informasi.
+- Membandingkan dua teks.
+- Membedakan fakta dan opini.
+- Mengidentifikasi argumen.
+- Menilai hubungan antaride.
+
+Tema permainan:
+Menara besar dengan berbagai ruang ujian intelektual.
+
+Misi:
+Siswa menghadapi tantangan yang memerlukan analisis mendalam.
+
+## WORLD 5 — THE FORTRESS OF TRUTH
+Nama Indonesia: Benteng Kebenaran
+
+Fokus kompetensi:
+- Mengevaluasi informasi.
+- Menilai kredibilitas sumber.
+- Mengenali informasi menyesatkan.
+- Mengevaluasi bukti.
+- Mengidentifikasi bias.
+- Memeriksa kekuatan argumen.
+
+Tema permainan:
+Benteng yang dikuasai informasi palsu dan berbagai klaim yang saling bertentangan.
+
+Misi:
+Siswa harus membuktikan informasi mana yang dapat dipercaya berdasarkan bukti.
+
+## WORLD 6 — THE PALACE OF WISDOM
+Nama Indonesia: Istana Kebijaksanaan
+
+Fokus kompetensi:
+- Mengintegrasikan berbagai informasi.
+- Menyelesaikan persoalan kompleks.
+- Mengambil keputusan berdasarkan bukti.
+- Menyusun argumentasi.
+- Menghasilkan solusi.
+- Mengomunikasikan pemikiran secara logis.
+
+Tema permainan:
+Istana terakhir yang menjadi pusat seluruh pengetahuan.
+
+Misi:
+Siswa menghadapi tantangan puncak yang menggabungkan seluruh kompetensi literasi.
+
+Setiap dunia harus memiliki:
+- Peta wilayah.
+- Cerita pembuka.
+- Karakter pendukung.
+- Misi utama.
+- Misi sampingan.
+- Tantangan khusus.
+- Teka-teki.
+- Hadiah.
+- Artefak.
+- Boss challenge.
+- Kristal kebijaksanaan.
+- Cerita penutup.
+
+Jangan membuat keenam dunia terasa sama. Variasikan latar, cerita, tantangan, mekanisme, dan jenis teks.
+
+---
+
+# 4. DESAIN GAMEPLAY
+
+Rancang sistem permainan dengan mekanisme yang menarik dan bervariasi.
+
+Gunakan beberapa mekanisme berikut:
+
+### A. Detective Mission
+Siswa menjadi detektif yang harus mengungkap sebuah kejadian berdasarkan laporan, wawancara, catatan, dan informasi tertulis.
+
+### B. Hidden Evidence
+Siswa mencari bukti dalam teks untuk membuka peti, pintu, atau lokasi tersembunyi.
+
+### C. Puzzle of Words
+Siswa menyusun paragraf, mengurutkan peristiwa, mencocokkan informasi, atau menghubungkan gagasan.
+
+### D. The Great Debate
+Siswa membandingkan pendapat dan menentukan argumen yang paling kuat berdasarkan bukti.
+
+### E. Truth or Hoax
+Siswa memeriksa klaim dengan membandingkan beberapa sumber informasi.
+
+### F. Escape the Library
+Siswa harus memecahkan teka-teki berbasis bacaan untuk keluar dari perpustakaan misterius.
+
+### G. Story Alchemist
+Siswa mengolah informasi menjadi ringkasan, kesimpulan, atau paragraf yang terstruktur.
+
+### H. Kingdom Decision
+Siswa membaca beberapa laporan, memahami persoalan, dan memilih solusi terbaik dengan alasan berdasarkan bukti.
+
+Buat variasi permainan yang dapat dikembangkan administrator tanpa harus mengubah kode program.
+
+Setiap misi harus memiliki:
+- Tujuan pembelajaran.
+- Kompetensi yang diukur.
+- Cerita dan konteks.
+- Materi bacaan.
+- Instruksi permainan.
+- Tantangan.
+- Sistem petunjuk.
+- Jawaban atau rubrik penilaian.
+- Sistem skor.
+- Umpan balik.
+- Hadiah.
+
+---
+
+# 5. SISTEM KARAKTER DAN PENDAMPING AI
+
+Buat karakter pendamping AI bernama:
+
+**LYRA — THE WISDOM GUIDE**
+
+Lyra merupakan pendamping berupa kristal bercahaya atau bola energi ajaib dengan desain fantasi futuristik. Tidak perlu menggunakan karakter manusia realistis.
+
+Fungsinya:
+- Menyambut siswa.
+- Menjelaskan misi.
+- Memberikan petunjuk.
+- Mengarahkan siswa kembali pada bacaan.
+- Membantu siswa memahami kesalahan.
+- Mengajukan pertanyaan pemantik.
+- Memberikan motivasi.
+- Menjelaskan perkembangan kemampuan siswa.
+
+Lyra harus terintegrasi dengan DeepSeek melalui backend yang aman.
+
+## Aturan perilaku AI LYRA
+
+Ini merupakan aturan yang sangat penting.
+
+Lyra tidak boleh langsung memberikan jawaban dari soal atau tantangan.
+
+Jika siswa bertanya:
+"Jawabannya apa?"
+
+Lyra harus membantu siswa berpikir, bukan memberikan jawaban.
+
+Gunakan sistem bantuan bertingkat:
+
+LEVEL 1 — GENERAL HINT
+Memberikan petunjuk umum tentang hal yang harus diperhatikan.
+
+LEVEL 2 — TEXT DIRECTION
+Mengarahkan siswa ke bagian bacaan yang relevan.
+
+LEVEL 3 — THINKING QUESTION
+Mengajukan pertanyaan yang membantu siswa menemukan hubungan informasi.
+
+LEVEL 4 — REASONING SUPPORT
+Membantu siswa meninjau kembali alasan atau bukti yang digunakan tanpa membocorkan jawaban.
+
+Contoh:
+
+Siswa:
+"Apa penyebab sungai menjadi keruh?"
+
+Lyra:
+"Coba perhatikan laporan penjaga hutan. Adakah perubahan yang terjadi di sekitar hulu sungai sebelum air berubah warna?"
+
+Jika siswa masih kesulitan:
+
+"Bagus, sekarang bandingkan laporan penjaga hutan dengan hasil pengamatan warga. Apakah keduanya menunjukkan petunjuk yang saling berkaitan?"
+
+Lyra harus:
+- Menggunakan bahasa yang ramah.
+- Tidak menghakimi.
+- Tidak mempermalukan siswa.
+- Tidak langsung membocorkan kunci jawaban.
+- Mendorong penggunaan bukti.
+- Menyesuaikan tingkat bantuan dengan kemampuan siswa.
+- Menghindari jawaban yang terlalu panjang.
+- Memberikan satu pertanyaan pemantik dalam satu waktu.
+
+Catat penggunaan bantuan AI agar guru dapat melihat tingkat kemandirian siswa.
+
+AI bukan satu-satunya penentu nilai. Penilaian tetap harus menggunakan kunci jawaban, rubrik, dan aturan yang ditetapkan administrator.
+
+---
+
+# 6. SISTEM PROGRES DAN GAMIFIKASI
+
+Buat sistem penghargaan yang benar-benar memotivasi siswa.
+
+Gunakan:
+
+1. XP (Experience Points).
+2. Coins.
+3. Level pemain.
+4. Badge.
+5. Artefak.
+6. Inventory.
+7. Avatar customization.
+8. Quest streak.
+9. Achievement.
+10. Secret mission.
+11. Boss battle.
+12. Leaderboard yang dapat diaktifkan atau dinonaktifkan administrator.
+
+Contoh gelar pemain:
+- New Explorer.
+- Curious Reader.
+- Clue Hunter.
+- Mystery Solver.
+- Master Analyst.
+- Wisdom Guardian.
+
+Siswa memperoleh XP berdasarkan:
+- Penyelesaian misi.
+- Ketepatan jawaban.
+- Penggunaan bukti yang tepat.
+- Kualitas alasan.
+- Kemajuan dari percobaan sebelumnya.
+- Kemandirian dalam menyelesaikan tantangan.
+
+Jangan memberikan penghargaan hanya berdasarkan kecepatan menjawab.
+
+Berikan penghargaan pada proses berpikir, ketekunan, dan peningkatan kemampuan.
+
+PENTING:
+
+Pisahkan sistem permainan dan sistem pengukuran kompetensi.
+
+XP bukan nilai literasi.
+
+Level pemain bukan tingkat penguasaan literasi.
+
+Badge bukan bukti bahwa suatu kompetensi telah dikuasai.
+
+Penyelesaian misi bukan otomatis berarti siswa telah menguasai kompetensi.
+
+Buat sistem pengukuran pendidikan yang terpisah dari hadiah permainan.
+
+---
+
+# 7. SISTEM PEMBELAJARAN ADAPTIF
+
+Aplikasi harus mampu menyesuaikan tantangan dengan kemampuan siswa.
+
+Jangan hanya mengukur kemampuan siswa berdasarkan satu nilai total.
+
+Buat profil kompetensi masing-masing siswa.
+
+Contoh:
+
+- Menemukan informasi: 85%.
+- Memahami makna: 75%.
+- Inferensi: 45%.
+- Analisis: 60%.
+- Evaluasi: 35%.
+- Penalaran kritis: 50%.
+
+Berdasarkan data tersebut, aplikasi dapat merekomendasikan misi tambahan pada kompetensi yang masih lemah.
+
+Siswa yang mengalami kesulitan tidak boleh langsung kehilangan akses atau terjebak pada satu level.
+
+Buat sistem:
+- Diagnostic quest.
+- Adaptive difficulty.
+- Recommended quest.
+- Remedial quest.
+- Challenge quest.
+- Mastery assessment.
+
+Guru dan administrator harus dapat mengatur:
+- Batas penguasaan kompetensi.
+- Prasyarat membuka dunia.
+- Tingkat kesulitan.
+- Jumlah tantangan.
+- Pengulangan misi.
+- Rekomendasi misi.
+- Pengecualian atau pembukaan manual.
+
+Jangan menggunakan sistem adaptif yang hanya berdasarkan nilai rata-rata.
+
+Analisis kemampuan per kompetensi dan, jika memungkinkan, berdasarkan jenis tugas serta kualitas bukti dan alasan.
+
+---
+
+# 8. TAMPILAN DAN DESAIN VISUAL
+
+Ini merupakan bagian yang sangat penting.
+
+Saya menginginkan tampilan aplikasi yang benar-benar menarik, modern, imersif, dan terasa seperti game profesional.
+
+Hindari desain seperti:
+- Dashboard administrasi biasa.
+- Website sekolah konvensional.
+- Aplikasi kuis dengan dekorasi game.
+- Tampilan terlalu kaku.
+- Terlalu banyak tabel.
+- Terlalu banyak kotak putih.
+- Tombol yang terlihat seperti formulir.
+- Desain yang terlalu ramai dan sulit dibaca.
+
+## Arah visual
+
+Gunakan konsep:
+
+**Premium Fantasy Adventure Game + Modern Mystery Interface**
+
+Palet warna:
+- Deep Navy.
+- Midnight Blue.
+- Electric Blue.
+- Violet.
+- Cyan.
+- Gold sebagai aksen penghargaan.
+- Soft white untuk teks dan informasi penting.
+
+Gunakan:
+- Background dunia fantasi yang berkualitas.
+- Peta petualangan interaktif.
+- Ilustrasi lokasi yang menarik.
+- Efek cahaya.
+- Partikel visual secukupnya.
+- Animasi transisi yang halus.
+- Efek ketika menemukan petunjuk.
+- Efek pembukaan wilayah baru.
+- Animasi mendapatkan artefak.
+- Visual progres yang memuaskan.
+- Ikon yang konsisten.
+- Tipografi modern dan mudah dibaca.
+
+Buat pengalaman visual seperti game petualangan modern, bukan seperti aplikasi administrasi.
+
+Gunakan gambar dan ilustrasi yang sesuai dengan setiap dunia. Jangan menggunakan gambar generik yang sama untuk semua lokasi.
+
+Jika menggunakan aset eksternal, pastikan aset memiliki lisensi yang sesuai. Jika aset belum tersedia, gunakan placeholder ilustratif yang konsisten dan mudah diganti.
+
+## Halaman siswa
+
+### A. LOGIN SCREEN
+Buat halaman login dengan latar dunia fantasi.
+
+Elemen:
+- Logo LITERA QUEST.
+- Animasi pembuka yang ringan.
+- Form login.
+- Identitas sekolah.
+- Tombol masuk.
+- Tampilan yang nyaman di HP.
+
+### B. STUDENT DASHBOARD
+Buat dashboard siswa dengan desain seperti pusat kendali seorang penjelajah.
+
+Tampilkan:
+- Avatar pemain.
+- Nama siswa.
+- Level pemain.
+- XP.
+- Coins.
+- Progress petualangan.
+- Kristal yang telah ditemukan.
+- Misi yang sedang berlangsung.
+- Rekomendasi misi berikutnya.
+- Achievement terbaru.
+- Tombol melanjutkan petualangan.
+
+### C. WORLD MAP
+Ini harus menjadi salah satu halaman paling menarik.
+
+Tampilkan enam dunia dalam bentuk peta petualangan yang indah.
+
+Setiap dunia memiliki:
+- Ilustrasi unik.
+- Nama lokasi.
+- Status terkunci atau terbuka.
+- Progres.
+- Kristal yang harus ditemukan.
+
+Siswa dapat memilih dunia yang sudah terbuka.
+
+### D. QUEST DETAIL
+Tampilkan cerita, karakter, tujuan, materi, dan tantangan misi.
+
+### E. READING ARENA
+Ini adalah ruang membaca utama.
+
+Desain harus mendukung konsentrasi.
+
+Tampilkan:
+- Materi bacaan.
+- Dokumen pendukung.
+- Ilustrasi yang relevan.
+- Penanda informasi penting.
+- Navigasi antar dokumen.
+- Panel petunjuk Lyra.
+- Progress misi.
+
+Jangan membuat efek animasi yang mengganggu saat siswa membaca.
+
+### F. CHALLENGE ARENA
+Buat tampilan tantangan yang interaktif dan bervariasi.
+
+Gunakan:
+- Pilihan jawaban.
+- Drag and drop jika didukung.
+- Susun urutan.
+- Hubungkan informasi.
+- Temukan bukti.
+- Jawaban singkat.
+- Argumentasi.
+- Tantangan berbasis beberapa dokumen.
+
+Jangan membuat seluruh aktivitas menjadi pilihan ganda.
+
+### G. INVENTORY
+Tampilkan artefak dan hadiah yang telah dikumpulkan.
+
+### H. PLAYER PROFILE
+Tampilkan perkembangan karakter dan kompetensi literasi.
+
+### I. ACHIEVEMENTS
+Tampilkan badge dan pencapaian siswa dengan visual yang menarik.
+
+### J. LEADERBOARD
+Tampilkan peringkat jika fitur diaktifkan administrator.
+
+---
+
+# 9. ADMIN DASHBOARD
+
+Buat dashboard administrator yang profesional, lengkap, dan mudah digunakan.
+
+Administrator memiliki kendali penuh atas konten, siswa, permainan, pengaturan, dan evaluasi.
+
+Buat menu berikut:
+
+1. Dashboard Utama.
+2. Manajemen Siswa.
+3. Manajemen Kelas.
+4. Manajemen Guru.
+5. Manajemen Dunia.
+6. Manajemen Misi.
+7. Quest Builder.
+8. Bank Bacaan.
+9. Bank Soal dan Tantangan.
+10. Manajemen Kompetensi.
+11. Pengaturan Tingkat Kesulitan.
+12. Pengaturan AI Lyra.
+13. Pengaturan XP dan Hadiah.
+14. Pengaturan Badge.
+15. Pengaturan Prasyarat Level.
+16. Pengaturan Waktu Permainan.
+17. Pengaturan Anti-Cheating.
+18. Laporan Perkembangan.
+19. Analisis Kompetensi.
+20. Pengaturan Sistem.
+
+## QUEST BUILDER
+
+Ini merupakan fitur penting.
+
+Administrator harus bisa membuat misi baru tanpa mengubah kode program.
+
+Form pembuatan misi meliputi:
+
+- Nama misi.
+- Dunia.
+- Deskripsi cerita.
+- Tujuan misi.
+- Kelas sasaran.
+- Kompetensi literasi.
+- Tingkat kesulitan.
+- Jenis teks.
+- Materi bacaan.
+- Dokumen pendukung.
+- Jenis permainan.
+- Jumlah tantangan.
+- Pertanyaan.
+- Pilihan jawaban jika diperlukan.
+- Kunci jawaban.
+- Bukti atau kutipan yang diharapkan.
+- Rubrik penilaian.
+- Petunjuk AI.
+- XP dan hadiah.
+- Status draft atau publikasi.
+
+Sediakan fitur:
+- Simpan draft.
+- Pratinjau.
+- Edit.
+- Duplikasi.
+- Publikasikan.
+- Arsipkan.
+- Hapus dengan konfirmasi.
+
+AI boleh membantu membuat draf cerita, bacaan, pertanyaan, dan rubrik, tetapi administrator harus dapat memeriksa dan menyetujui sebelum dipublikasikan.
+
+Jangan membiarkan AI langsung memublikasikan materi tanpa persetujuan.
+
+## LAPORAN GURU
+
+Guru harus dapat melihat:
+- Perkembangan setiap siswa.
+- Perkembangan per kelas.
+- Kompetensi yang sudah dikuasai.
+- Kompetensi yang masih lemah.
+- Riwayat misi.
+- Tingkat keberhasilan.
+- Penggunaan bantuan AI.
+- Kualitas alasan siswa.
+- Jawaban siswa.
+- Hasil evaluasi.
+- Rekomendasi tindak lanjut.
+
+Buat grafik perkembangan yang mudah dipahami.
+
+Sediakan ekspor laporan ke PDF dan Excel apabila memungkinkan.
+
+---
+
+# 10. SISTEM ANTI-CHEATING
+
+Buat sistem keamanan sesi permainan yang dapat dikontrol administrator.
+
+Fitur:
+- Deteksi perpindahan tab.
+- Deteksi halaman tidak aktif melalui Page Visibility API.
+- Deteksi kehilangan fokus jika diperlukan.
+- Peringatan kepada siswa.
+- Pencatatan aktivitas mencurigakan.
+- Penghitungan pelanggaran.
+- Autosave jawaban.
+- Pengaturan toleransi pelanggaran.
+- Pengaturan tindakan otomatis.
+- Pengaturan batas waktu.
+- Pengaturan mode latihan dan mode ujian.
+
+Administrator dapat mengatur:
+
+- Anti-cheating aktif atau tidak.
+- Jumlah peringatan.
+- Tindakan setelah batas pelanggaran tercapai.
+- Apakah sesi dihentikan otomatis.
+- Apakah siswa dapat melanjutkan.
+- Apakah guru harus memberikan izin melanjutkan.
+
+PENTING:
+
+Jangan mengklaim browser dapat sepenuhnya mencegah siswa berpindah aplikasi, menggunakan perangkat lain, atau melakukan kecurangan.
+
+Jelaskan keterbatasan browser dan kemungkinan false positive, terutama pada perangkat seluler.
+
+Simpan aktivitas dan hasil pemeriksaan secara aman.
+
+---
+
+# 11. ARSITEKTUR TEKNOLOGI
+
+Bangun aplikasi menggunakan teknologi modern.
+
+Frontend:
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- Lucide React.
+- Komponen UI reusable.
+- Responsive design.
+
+Backend dan database:
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Cloud Functions atau backend server yang aman.
+- Firebase Hosting jika sesuai.
+
+Integrasi AI:
+- DeepSeek API.
+- Semua komunikasi API dilakukan melalui backend.
+- API key tidak boleh disimpan di frontend.
+- Gunakan environment variables atau secret management.
+- Batasi permintaan AI.
+- Validasi input dan output.
+- Catat penggunaan AI sesuai kebutuhan.
+
+Jangan menggunakan mock data sebagai pengganti fungsi produksi yang diminta.
+
+Gunakan Firebase/Firestore sungguhan setelah konfigurasi kredensial tersedia.
+
+Jangan mengklaim Firebase telah terhubung jika belum diuji.
+
+Jika API DeepSeek belum dikonfigurasi, buat struktur integrasi yang jelas dan tampilkan status konfigurasi. Jangan berpura-pura AI sudah aktif.
+
+## STRUKTUR DATABASE
+
+Rancang struktur Firestore yang rapi, konsisten, dan dapat dikembangkan.
+
+Pertimbangkan koleksi:
+
+- users
+- students
+- teachers
+- classes
+- worlds
+- quests
+- readingMaterials
+- challenges
+- competencies
+- studentProgress
+- questAttempts
+- studentAnswers
+- achievements
+- inventory
+- aiInteractions
+- gameSettings
+- securityLogs
+- reports
+
+Gunakan relasi melalui ID yang konsisten.
+
+Tambahkan:
+- createdAt.
+- updatedAt.
+- createdBy.
+- status.
+- version jika relevan.
+
+Buat indeks Firestore yang diperlukan.
+
+Rancang Firestore Security Rules berdasarkan peran pengguna.
+
+Siswa hanya dapat mengakses data yang diizinkan untuk dirinya sendiri.
+
+Guru hanya dapat mengakses data siswa dan kelas yang menjadi tanggung jawabnya.
+
+Administrator memiliki hak sesuai peran.
+
+Jangan menempatkan kunci jawaban, rahasia sistem, atau data sensitif pada dokumen yang dapat dibaca langsung oleh siswa.
+
+Validasi penilaian penting harus dilakukan di backend.
+
+---
+
+# 12. SISTEM LOGIN DAN ROLE
+
+Buat autentikasi dengan tiga peran:
+
+ADMIN
+- Mengelola seluruh sistem.
+- Membuat dan mengatur konten.
+- Mengelola pengguna.
+- Mengatur game.
+- Mengakses laporan.
+- Mengatur AI.
+- Mengatur keamanan.
+
+GURU
+- Melihat siswa yang ditugaskan.
+- Melihat perkembangan.
+- Melihat hasil misi.
+- Memberikan tindak lanjut.
+- Melihat laporan kelas.
+
+SISWA
+- Memainkan game.
+- Menyelesaikan misi.
+- Mengakses materi.
+- Menggunakan Lyra.
+- Melihat progres.
+- Mengumpulkan hadiah.
+
+Buat role-based access control yang benar-benar divalidasi di backend dan Firestore Rules, bukan hanya menyembunyikan menu pada frontend.
+
+Sediakan alur pembuatan akun, pengelolaan akun, pemulihan akses, dan penonaktifan akun sesuai kebutuhan.
+
+---
+
+# 13. RESPONSIVE DESIGN
+
+Aplikasi wajib berjalan dengan baik pada:
+
+- Smartphone Android.
+- Smartphone iPhone.
+- Tablet.
+- Laptop.
+- Desktop.
+
+Prioritaskan pengalaman siswa pada smartphone karena kemungkinan besar siswa mengakses aplikasi menggunakan HP.
+
+Perhatikan:
+- Tombol mudah disentuh.
+- Font bacaan nyaman.
+- Navigasi tidak membingungkan.
+- Peta dapat digunakan di layar kecil.
+- Panel Lyra tidak menutupi bacaan.
+- Layout tidak mengalami horizontal overflow.
+- Animasi tidak membuat perangkat lambat.
+- Waktu pemuatan halaman efisien.
+
+Gunakan pendekatan mobile-first.
+
+Sediakan alternatif interaksi untuk fitur drag-and-drop agar tetap dapat digunakan pada perangkat sentuh dan keyboard.
+
+---
+
+# 14. KUALITAS PENDIDIKAN
+
+Jangan mengorbankan kualitas pembelajaran demi tampilan game.
+
+Setiap bacaan dan tantangan harus:
+- Sesuai dengan usia siswa SMP.
+- Memiliki tujuan literasi yang jelas.
+- Menggunakan konteks yang dekat dengan kehidupan siswa.
+- Memiliki variasi teks.
+- Memiliki tingkat kesulitan bertahap.
+- Memiliki jawaban yang dapat dipertanggungjawabkan.
+- Menghindari pertanyaan ambigu.
+- Mendorong penggunaan bukti dari teks.
+
+Variasikan teks:
+- Narasi.
+- Deskripsi.
+- Eksplanasi.
+- Prosedur.
+- Berita.
+- Artikel informasi.
+- Laporan.
+- Tabel.
+- Infografik.
+- Poster.
+- Pengumuman.
+- Dialog.
+- Teks argumentasi.
+- Dokumen digital.
+
+Gunakan konteks Indonesia, lingkungan sekolah, budaya, teknologi, alam, sosial, kesehatan, dan kehidupan sehari-hari.
+
+Hindari membuat semua bacaan terlalu panjang atau terlalu mudah.
+
+Pastikan tantangan sesuai dengan kompetensi yang ditargetkan.
+
+---
+
+# 15. PENGALAMAN DAN MOTIVASI SISWA
+
+Siswa harus selalu mengetahui:
+- Apa misi yang sedang dilakukan.
+- Mengapa misi itu penting.
+- Apa yang harus dilakukan.
+- Bagaimana cara menggunakan petunjuk.
+- Apa yang akan diperoleh.
+- Sejauh mana progresnya.
+
+Setiap penyelesaian misi harus memberikan respons visual dan naratif yang memuaskan.
+
+Contoh:
+
+"Petunjuk berhasil ditemukan!"
+
+"Gerbang Hutan Rahasia telah terbuka!"
+
+"Kamu berhasil mengumpulkan Kristal Informasi!"
+
+"Hebat! Kali ini kamu menggunakan bukti bacaan untuk memperkuat jawabanmu."
+
+Gunakan bahasa yang memotivasi tanpa berlebihan.
+
+Jangan mempermalukan siswa yang memperoleh nilai rendah.
+
+Jangan membuat siswa merasa gagal hanya karena belum mampu menyelesaikan tantangan.
+
+Berikan kesempatan mencoba kembali dan belajar dari kesalahan.
+
+---
+
+# 16. KINERJA DAN KEAMANAN
+
+Pastikan aplikasi:
+- Memiliki struktur kode modular.
+- Menggunakan TypeScript dengan tipe yang jelas.
+- Memiliki validasi form.
+- Memiliki loading state.
+- Memiliki error state.
+- Memiliki empty state.
+- Memiliki konfirmasi sebelum penghapusan.
+- Memiliki penanganan error Firebase.
+- Memiliki penanganan kegagalan AI.
+- Memiliki autosave yang andal.
+- Tidak kehilangan jawaban ketika terjadi gangguan jaringan.
+- Memiliki mekanisme retry yang aman.
+- Tidak melakukan duplikasi transaksi hadiah.
+- Memiliki pembatasan akses yang benar.
+- Memiliki perlindungan terhadap input berbahaya.
+- Memiliki pengelolaan sesi yang baik.
+
+Gunakan transaksi atau operasi atomik untuk proses yang memengaruhi XP, coins, penyelesaian misi, dan hadiah agar tidak terjadi pemberian hadiah ganda.
+
+Buat audit log untuk aktivitas penting administrator.
+
+Jangan menyimpan data pribadi siswa secara berlebihan.
+
+---
+
+# 17. TAHAPAN PEMBANGUNAN
+
+Jangan mencoba membangun seluruh aplikasi sekaligus dalam satu implementasi yang tidak teruji.
+
+Bangun aplikasi secara bertahap dengan mempertahankan konsistensi arsitektur.
+
+## PHASE 1 — FOUNDATION
+Bangun:
+- Struktur proyek.
+- Sistem desain.
+- Firebase configuration.
+- Authentication.
+- Role management.
+- Dashboard siswa.
+- Dashboard admin.
+- Profil pengguna.
+- Navigasi utama.
+
+## PHASE 2 — GAME ENGINE
+Bangun:
+- World map.
+- Enam dunia.
+- Sistem quest.
+- Quest detail.
+- Reading Arena.
+- Challenge Arena.
+- Sistem penyelesaian misi.
+- XP.
+- Coins.
+- Inventory.
+- Achievement.
+
+## PHASE 3 — AI COMPANION
+Bangun:
+- Integrasi backend DeepSeek.
+- Karakter Lyra.
+- Sistem petunjuk bertingkat.
+- Konteks bacaan.
+- Batasan agar AI tidak membocorkan jawaban.
+- Pencatatan interaksi AI.
+
+## PHASE 4 — ADAPTIVE LITERACY
+Bangun:
+- Profil kompetensi.
+- Diagnostic quest.
+- Analisis hasil.
+- Adaptive difficulty.
+- Rekomendasi misi.
+- Mastery assessment.
+
+## PHASE 5 — ADMIN CONTENT MANAGEMENT
+Bangun:
+- Quest Builder.
+- Reading Material Management.
+- Question Bank.
+- Competency Management.
+- AI content drafting.
+- Preview and publishing.
+
+## PHASE 6 — SECURITY AND REPORTING
+Bangun:
+- Anti-cheating.
+- Session management.
+- Audit logs.
+- Student analytics.
+- Class reports.
+- Export PDF/Excel.
+
+## PHASE 7 — FINAL TESTING
+Lakukan:
+- TypeScript check.
+- Production build.
+- Pengujian autentikasi.
+- Pengujian role.
+- Pengujian Firestore.
+- Pengujian pembuatan misi.
+- Pengujian gameplay.
+- Pengujian AI.
+- Pengujian responsivitas.
+- Pengujian keamanan.
+- Pengujian penyimpanan jawaban.
+
+Jangan menyatakan fitur telah selesai apabila belum benar-benar diuji.
+
+---
+
+# 18. ATURAN KERJA ANDA
+
+Saya menginginkan proses pengembangan yang profesional.
+
+Patuhi aturan berikut:
+
+1. Analisis kebutuhan dan arsitektur sebelum menulis kode.
+2. Jangan membuat tampilan seadanya.
+3. Jangan menghilangkan fitur yang sudah berjalan ketika melakukan pengembangan lanjutan.
+4. Jangan menggunakan mock data untuk fitur yang seharusnya menggunakan Firebase.
+5. Jangan menaruh API key pada frontend.
+6. Jangan membuat tombol yang tidak memiliki fungsi.
+7. Jangan membuat halaman kosong yang hanya berisi placeholder tanpa penjelasan.
+8. Jangan mengklaim integrasi berhasil sebelum diuji.
+9. Gunakan komponen yang reusable.
+10. Pertahankan konsistensi desain seluruh halaman.
+11. Pastikan setiap fitur memiliki loading, success, dan error state.
+12. Pastikan seluruh tampilan nyaman digunakan melalui HP.
+13. Gunakan data dan konten berbahasa Indonesia.
+14. Jangan mengorbankan kualitas literasi demi efek visual.
+15. Dokumentasikan perubahan kode dan file yang dibuat.
+16. Jika ada konfigurasi eksternal yang diperlukan, jelaskan langkahnya secara terperinci.
+17. Jika terdapat keterbatasan teknis, sampaikan secara jujur dan berikan solusi yang tepat.
+18. Jangan mengganti teknologi atau arsitektur utama tanpa alasan yang kuat.
+
+---
+
+# 19. INSTRUKSI AWAL UNTUK MEMULAI
+
+Untuk tahap pertama, jangan langsung menulis seluruh aplikasi.
+
+Lakukan pekerjaan berikut:
+
+A. Analisis keseluruhan kebutuhan LITERA QUEST.
+
+B. Susun arsitektur aplikasi yang paling tepat dan dapat dikembangkan dalam jangka panjang.
+
+C. Buat struktur folder proyek.
+
+D. Tentukan desain sistem UI/UX dan design system.
+
+E. Rancang struktur database Firestore.
+
+F. Tentukan alur autentikasi dan role pengguna.
+
+G. Rancang navigasi utama siswa dan administrator.
+
+H. Buat rancangan visual halaman:
+- Login.
+- Student Dashboard.
+- World Map.
+- Quest Detail.
+- Reading Arena.
+- Challenge Arena.
+- Admin Dashboard.
+
+I. Implementasikan PHASE 1 terlebih dahulu.
+
+J. Pastikan aplikasi dapat dijalankan dan lakukan pemeriksaan TypeScript serta production build.
+
+Setelah PHASE 1 selesai, laporkan:
+- File yang dibuat.
+- Fungsi setiap file.
+- Fitur yang sudah berjalan.
+- Fitur yang belum berjalan.
+- Konfigurasi yang masih diperlukan.
+- Hasil pengujian.
+- Langkah berikutnya.
+
+Jangan berpindah ke fase berikutnya sebelum fondasi fase sebelumnya stabil.
+
+---
+
+# 20. STANDAR HASIL AKHIR
+
+Saya tidak menginginkan aplikasi yang hanya terlihat bagus pada halaman awal.
+
+Saya menginginkan produk yang benar-benar memiliki kualitas sebagai platform game edukasi modern.
+
+Standar yang harus dicapai:
+
+**VISUAL:** Menarik, imersif, modern, premium, dan konsisten.
+
+**GAMEPLAY:** Interaktif, bervariasi, memiliki cerita, misi, tantangan, dan penghargaan.
+
+**EDUKASI:** Meningkatkan kemampuan literasi membaca secara bertahap dan terukur.
+
+**AI:** Menjadi pendamping berpikir, bukan mesin pemberi jawaban.
+
+**ADMINISTRASI:** Administrator memiliki kendali penuh atas konten dan pengaturan.
+
+**TEKNOLOGI:** Modular, aman, responsif, dan dapat dikembangkan.
+
+**PENGALAMAN SISWA:** Membuat siswa penasaran, antusias, ingin menyelesaikan misi berikutnya, dan terus berkembang.
+
+Bangun LITERA QUEST sebagai sebuah dunia petualangan literasi yang membuat siswa berkata:
+
+**"Saya ingin melanjutkan petualangan ini!"**
+
+Bukan:
+
+"Saya sedang mengerjakan soal pelajaran."
+
+Mulailah dengan analisis dan implementasi PHASE 1 sesuai seluruh ketentuan di atas.
